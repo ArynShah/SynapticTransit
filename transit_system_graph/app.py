@@ -3,13 +3,27 @@ import networkx as nx
 import random
 import math
 
+pygame.init()
+
+WIDTH, HEIGHT = 400, 331
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("AURAI – TTC Simulation")
+
+ttc_map = pygame.image.load("assets/ttc_map.png").convert_alpha()
+
+
 # -----------------------------
 # 1. CONFIGURATION
 # -----------------------------
 SCREEN_WIDTH = 1200
-SCREEN_HEIGHT = 800
-MAP_AREA_WIDTH = 900  # Reserve right side for UI
+SCREEN_HEIGHT = 1000
+MAP_AREA_WIDTH = 600  # Reserve right side for UI
 FPS = 60
+# Scale map to fit left panel
+ttc_map = pygame.transform.smoothscale(
+    ttc_map,
+    (MAP_AREA_WIDTH, SCREEN_HEIGHT)
+)
 
 # Simulation Weights
 VEHICLE_CAPACITY = 30
@@ -299,14 +313,14 @@ def main():
         screen.fill(WHITE)
         
         # Draw Map Area Background
-        pygame.draw.rect(screen, (245, 250, 255), (0, 0, MAP_AREA_WIDTH, SCREEN_HEIGHT))
+        screen.blit(ttc_map, (0, 0))
         
         # 1. Draw Edges
         for u, v in edges:
             edge = tuple(sorted((u, v)))
             start = to_screen(pos[u])
             end = to_screen(pos[v])
-            
+
             load = edge_loads.get(edge, 0)
             capacity = vehicles[edge] * VEHICLE_CAPACITY
             thickness = max(2, min(25, int(load / 8)))
@@ -325,7 +339,7 @@ def main():
 
         # 2. Draw Nodes (With Hover Logic)
         for station_name, coord in pos.items():
-            sp = to_screen(coord)
+            sp = pos[station_name]
             dist = math.hypot(mouse_pos[0]-sp[0], mouse_pos[1]-sp[1])
             
             is_hovered = dist < 15
