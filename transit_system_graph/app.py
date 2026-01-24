@@ -1,142 +1,179 @@
-# Save as app.py
-# Run with: streamlit run app.py
-
 import streamlit as st
 import networkx as nx
-import matplotlib.pyplot as plt
 import random
+import matplotlib.pyplot as plt
 import time
 
-st.set_page_config(page_title="Transit Network Simulator", layout="wide")
+# -----------------------------
+# CONFIG
+# -----------------------------
+TIME_STEP_MIN = 10
+VEHICLE_CAPACITY = 30
+COST_PER_VEHICLE = 5
 
-st.title("🚇 Transit Network Simulator")
-st.caption("Dynamic passenger loads across multiple transit lines")
+W_WAIT = 0.4
+W_STOPS = 0.3
+W_CONGESTION = 0.3
 
-# -------------------------------
-# Network definition
-# -------------------------------
-G = nx.MultiDiGraph()
+# -----------------------------
+# NETWORK SETUP
+# -----------------------------
+G = nx.Graph()
 
-stations = list("ABCDEFGHIJK")
+stations = ["Downtown", "Midtown", "Uptown", "SuburbA", "SuburbB", "SuburbC"]
 G.add_nodes_from(stations)
 
-# Transit lines and edges
-lines = {
-    "Red":  [('A','B'), ('B','C'), ('C','D'), ('D','E')],
-    "Blue": [('A','C'), ('C','F'), ('F','I')],
-    "Green":[('B','F'), ('F','G'), ('G','H')],
-    "Yellow":[('D','G'), ('G','J'), ('J','K')],
-    "Purple":[('E','H'), ('H','K')]
-}
+edges = [
+    tuple(sorted(e)) for e in [
+        ("Downtown", "Midtown"),
+        ("Midtown", "Uptown"),
+        ("Uptown", "SuburbA"),
+        ("Uptown", "SuburbB"),
+        ("Midtown", "SuburbC")
+    ]
+]
 
-line_colors = {
-    "Red": "#e74c3c",
-    "Blue": "#3498db",
-    "Green": "#2ecc71",
-    "Yellow": "#f1c40f",
-    "Purple": "#9b59b6"
-}
+G.add_edges_from(edges)
 
-for line, edges in lines.items():
-    for u, v in edges:
-        G.add_edge(u, v, line=line)
-
-# Fixed layout for stability
 pos = nx.spring_layout(G, seed=42)
 
-# -------------------------------
-# Sidebar controls
-# -------------------------------
-st.sidebar.header("Simulation Controls")
+# Vehicles per edge
+vehicles = {edge: 1 for edge in edges}
 
-num_passengers = st.sidebar.slider("Max passengers per station", 10, 200, 80)
-scenario = st.sidebar.selectbox(
-    "Scenario",
-    ["Normal", "Rush Hour", "Major Event"]
-)
+# -----------------------------
+# PASSENGER MODEL
+# -----------------------------
+class Passenger:
+    def __init__(self, origin, destination):
+        self.origin = origin
+        self.destination = destination
+        self.path = nx.shortest_path(G, origin, destination)
+        self.wait_time = 0
+        self.congestion = 0
+        self.stops = len(self.path) - 1
+        self.satisfaction = 0
 
-speed = st.sidebar.slider("Animation speed (seconds)", 0.1, 1.5, 0.6)
+    def compute_satisfaction(self):
+        wait_score = 1 - min(self.wait_time / 15, 1)
+        stop_score = 1 - min(self.stops / 6, 1)
+        congestion_score = 1 - min(self.congestion / 1, 1)
 
-# -------------------------------
-# Passenger load generator
-# -------------------------------
-def generate_load():
-    if scenario == "Normal":
-        return {n: random.randint(0, num_passengers//4) for n in G.nodes}
-    elif scenario == "Rush Hour":
-        return {n: random.randint(num_passengers//3, num_passengers//1.5) for n in G.nodes}
-    else:  # Major Event
-        hub = random.choice(list(G.nodes))
-        load = {n: random.randint(0, num_passengers//3) for n in G.nodes}
-        load[hub] = random.randint(num_passengers//1.3, num_passengers)
-        return load
-
-# -------------------------------
-# Drawing function
-# -------------------------------
-def draw_network(active_line=None, node_load=None):
-    fig, ax = plt.subplots(figsize=(7,5))
-    ax.set_facecolor("#f7f7f7")
-
-    # Draw nodes
-    nx.draw_networkx_nodes(
-        G, pos,
-        node_size=[300 + node_load[n]*3 for n in G.nodes],
-        node_color=list(node_load.values()),
-        cmap=plt.cm.OrRd,
-        ax=ax
-    )
-
-    # Draw labels
-    nx.draw_networkx_labels(G, pos, font_size=10, font_weight="bold", ax=ax)
-
-    # Draw edges
-    for line, edges in lines.items():
-        if active_line and line != active_line:
-            continue
-
-        nx.draw_networkx_edges(
-            G, pos,
-            edgelist=edges,
-            width=3,
-            edge_color=line_colors[line],
-            ax=ax,
-            alpha=0.85
+        self.satisfaction = (
+            W_WAIT * wait_score +
+            W_STOPS * stop_score +
+            W_CONGESTION * congestion_score
         )
+        return self.satisfaction
 
-    # Legend
-    for line, color in line_colors.items():
-        if active_line and line != active_line:
-            continue
-        ax.plot([], [], color=color, label=line, linewidth=4)
+# -----------------------------
+# DEMAND MODEL
+# -----------------------------
+def spawn_passengers(current_time):
+    passengers = []
+    volume = random.randint(20, 40)
 
-    ax.legend(title="Transit Lines", loc="upper left")
-    ax.axis("off")
+    for _ in range(volume):
+        if current_time >= 17:  # 5PM commute
+            origin = "Downtown"
+            destination = random.choice(["SuburbA", "SuburbB", "SuburbC"])
+        else:
+            origin = random.choice(stations)
+            destination = random.choice(stations)
 
-    return fig
+        if origin != destination:
+            passengers.append(Passenger(origin, destination))
 
-# -------------------------------
-# Tabs
-# -------------------------------
-tabs = st.tabs(["🌐 Network Overview"] + [f"🚇 {line} Line" for line in lines])
+    return passengers
 
-placeholders = [tab.empty() for tab in tabs]
+# -----------------------------
+# SIMULATION STEP
+# -----------------------------
+def simulate_step(passengers):
+    edge_loads = {edge: 0 for edge in edges}
 
-# -------------------------------
-# Simulation loop
-# -------------------------------
-for _ in range(15):
-    node_load = generate_load()
+    # Count edge loads
+    for p in passengers:
+        for i in range(len(p.path) - 1):
+            edge = tuple(sorted((p.path[i], p.path[i+1])))
 
-    # Overview tab
-    fig = draw_network(node_load=node_load)
-    placeholders[0].pyplot(fig, clear_figure=True)
+            if edge not in edge_loads:
+                continue  # ✅ now correctly inside the loop
 
-    # Individual line tabs
-    for i, line in enumerate(lines, start=1):
-        fig = draw_network(active_line=line, node_load=node_load)
-        placeholders[i].pyplot(fig, clear_figure=True)
+            edge_loads[edge] += 1
 
-    time.sleep(speed)
+    # Compute congestion & satisfaction
+    for p in passengers:
+        congestion = 0
+        wait = 0
 
-st.success("Simulation complete 🎉")
+        for i in range(len(p.path) - 1):
+            edge = tuple(sorted((p.path[i], p.path[i+1])))
+            capacity = vehicles[edge] * VEHICLE_CAPACITY
+
+            if edge_loads[edge] > capacity:
+                congestion += edge_loads[edge] / capacity
+                wait += 5
+
+        p.congestion = congestion
+        p.wait_time = wait
+        p.compute_satisfaction()
+
+    avg_satisfaction = sum(p.satisfaction for p in passengers) / len(passengers)
+    return avg_satisfaction, edge_loads
+
+# -----------------------------
+# OPTIMIZATION
+# -----------------------------
+def optimize(edge_loads):
+    for edge, load in edge_loads.items():
+        capacity = vehicles[edge] * VEHICLE_CAPACITY
+        if load > capacity:
+            vehicles[edge] += 1
+
+# -----------------------------
+# STREAMLIT UI
+# -----------------------------
+st.title("🚇 Transit Network Satisfaction Optimizer")
+
+steps = st.slider("Simulation Steps (10 min each)", 5, 30, 15)
+start_time = st.slider("Start Hour", 6, 20, 17)
+
+chart = st.empty()
+network_plot = st.empty()
+
+satisfaction_history = []
+current_time = start_time
+
+for step in range(steps):
+    passengers = spawn_passengers(current_time)
+    avg_sat, edge_loads = simulate_step(passengers)
+    optimize(edge_loads)
+
+    satisfaction_history.append(avg_sat)
+
+    # Plot satisfaction
+    fig, ax = plt.subplots()
+    ax.plot(satisfaction_history, marker="o")
+    ax.set_ylim(0, 1)
+    ax.set_ylabel("Avg Satisfaction")
+    ax.set_xlabel("Timestep")
+    chart.pyplot(fig)
+
+    # Plot network congestion
+    fig2, ax2 = plt.subplots()
+    widths = []
+    for e in edges:
+        load = edge_loads[e]
+        widths.append(1 + load / 10)
+
+    nx.draw(G, pos, with_labels=True, width=widths, ax=ax2)
+    network_plot.pyplot(fig2)
+
+    current_time += 1
+    time.sleep(0.4)
+
+st.success("Simulation Complete")
+
+st.subheader("📊 Recommendations")
+for edge, v in vehicles.items():
+    st.write(f"{edge}: {v} vehicles assigned (cost = {v * COST_PER_VEHICLE})")
