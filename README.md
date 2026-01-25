@@ -3,6 +3,9 @@ AURAI – AI-Driven Transit Optimization Simulator
 
 AURAI is an interactive transit simulation that models a large urban subway system and uses reinforcement learning to optimize train frequencies based on passenger demand, congestion, and operating cost. The project combines graph theory, simulation modeling, and real-time visualization.
 
+
+
+
 Features
 
 - Large-scale subway network modeled as a graph of stations and connections
@@ -49,6 +52,9 @@ Requirements:
 
 - pip
 
+
+
+
 Install dependencies:
 pip install pygame networkx numpy
 
@@ -65,11 +71,17 @@ The subway system is represented as a graph where nodes are stations and edges a
 
 Passengers travel through the network using shortest-path routing. Each connection tracks passenger load, train count, capacity, and congestion levels, which directly affect performance metrics.
 
+
+
+
 AI Agent
 
 The AI agent uses reinforcement learning to decide whether to increase, decrease, or maintain train frequency on different lines. Decisions are based on current congestion levels and time periods.
 
 The reward function balances customer satisfaction against operating cost, and the agent improves its strategy over time.
+
+
+
 
 Notes
 
