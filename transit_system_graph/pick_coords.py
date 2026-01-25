@@ -2,7 +2,7 @@ import pygame
 import sys
 
 # -----------------------------
-# PYGAME SETUP (same as yours)
+# PYGAME SETUP
 # -----------------------------
 pygame.init()
 
