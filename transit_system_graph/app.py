@@ -72,7 +72,7 @@ COL_WARN = (241, 196, 15)
 COL_NEUTRAL = (60, 62, 70)
 COL_TAB_ACTIVE = (45, 47, 55)
 COL_TAB_INACTIVE = (25, 27, 35)
-COL_OVERLAY_BG = (15, 15, 20, 240)
+COL_OVERLAY_BG = (10, 10, 15, 245)
 
 # Fonts
 font_title = pygame.font.SysFont("Arial", 28, bold=True)
@@ -173,7 +173,13 @@ edges_raw = [
 edges = [tuple(sorted(e)) for e in edges_raw]
 G.add_edges_from(edges)
 
-downtown_nodes = ["St George", "Bay", "Bloor-Yonge", "Wellesley", "College", "Dundas", "Queen", "King", "Union", "St Andrew", "Osgoode", "St Patrick", "Queen's Park"]
+# Define Key Zones
+# "Core" are the high-density Financial District nodes that force transfer to Line 1
+core_nodes = ["Union", "St Andrew", "Osgoode", "King", "Queen", "Dundas"]
+
+# "Downtown" includes the broader area, including interchanges on Line 2
+downtown_nodes = ["St George", "Bay", "Bloor-Yonge", "Wellesley", "College", "St Patrick", "Queen's Park", "Museum"] + core_nodes
+
 suburb_nodes = [n for n in stations if n not in downtown_nodes]
 
 # Categorize Edges by Line for RL
@@ -326,6 +332,8 @@ class TransitSim:
         self.reporter = DailyReporter()
         self.last_state = None
         self.last_action = None
+        self.cost_score = 0
+        self.max_possible_cost = len(edges) * 10 * COST_PER_VEHICLE # Max 10 trains per edge
         
     def get_demand_profile(self):
         h = self.time % 24
@@ -385,16 +393,39 @@ class TransitSim:
         new_load = {e: 0 for e in edges}
         for _ in range(count):
             start, end = None, None
-            if mode == "INBOUND": start, end = random.choice(suburb_nodes), random.choice(downtown_nodes)
-            elif mode == "OUTBOUND": start, end = random.choice(downtown_nodes), random.choice(suburb_nodes)
-            else: start, end = random.choice(stations), random.choice(stations)
+            
+            # Logic: Bias traffic towards the true "Core" (Union/King/St Andrew)
+            # during rush hours to force transfers onto Line 1 South.
+            
+            if mode == "INBOUND": 
+                start = random.choice(suburb_nodes)
+                # 70% chance to go to Financial District, 30% generic downtown
+                if random.random() < 0.7:
+                    end = random.choice(core_nodes)
+                else:
+                    end = random.choice(downtown_nodes)
+                    
+            elif mode == "OUTBOUND": 
+                # 70% chance to come from Financial District
+                if random.random() < 0.7:
+                    start = random.choice(core_nodes)
+                else:
+                    start = random.choice(downtown_nodes)
+                end = random.choice(suburb_nodes)
+                
+            else: 
+                # Mixed/Random traffic
+                start, end = random.choice(stations), random.choice(stations)
+
             if start == end: continue
+            
             try:
                 path = nx.shortest_path(G, start, end)
                 for i in range(len(path)-1):
                     seg = tuple(sorted((path[i], path[i+1])))
                     if seg in new_load: new_load[seg] += 1
             except: pass
+            
         for e in edges:
             self.passenger_load[e] = int(self.passenger_load[e] * 0.7) + new_load[e]
         return count
@@ -418,11 +449,27 @@ class TransitSim:
         self.satisfaction_history.append(avg_sat)
         self.cost_history.append(current_op_cost)
         
-        # Reward Calc
-        norm_cost = current_op_cost / 400 
-        weighted_sat = avg_sat * self.ai_balance
-        weighted_cost = norm_cost * (1.0 - self.ai_balance)
-        self.current_reward = weighted_sat - weighted_cost
+        # --- NEW REWARD CALCULATION ---
+        # Goal: Create a "Performance Index" from 0 to 100
+        
+        # 1. Satisfaction Score (0-100)
+        sat_score = avg_sat 
+        
+        # 2. Cost Efficiency Score (0-100)
+        # Use dynamic max cost to prevent zeroing out too early
+        # This provides a gradient even at high costs
+        raw_cost_score = 100 * (1 - (current_op_cost / self.max_possible_cost))
+        
+        # 3. Weighted Combination
+        weighted_sat = sat_score * self.ai_balance
+        weighted_cost = raw_cost_score * (1.0 - self.ai_balance)
+        
+        self.current_reward = weighted_sat + weighted_cost
+        
+        # Update UI score variables
+        self.cost_score = max(0, min(100, raw_cost_score))
+        
+        # History tracks the visual score
         self.reward_history.append(self.current_reward)
         self.reporter.log_step(avg_sat, current_op_cost, peak_cong)
 
@@ -672,15 +719,17 @@ def draw_ai_tab(screen, sim, bounds, elements, scroll_y=0):
     # 3. Reward Signal
     ry = slider_y + 90
     pygame.draw.rect(screen, (35, 37, 45), (lx, ry, w, 100), border_radius=8)
-    screen.blit(font_ui.render("Current Reward Signal", True, COL_SUBTEXT), (lx+15, ry+15))
+    screen.blit(font_ui.render("Current Performance Score", True, COL_SUBTEXT), (lx+15, ry+15))
     rew = sim.current_reward
-    rew_col = COL_GOOD if rew > 0 else COL_BAD
-    screen.blit(font_title.render(f"{rew:.2f}", True, rew_col), (lx+15, ry+45))
-    screen.blit(font_small.render("Formula: (Sat * W) - (Cost * (1-W))", True, COL_TEXT), (lx+15, ry+75))
+    # Now that reward is 0-100, we can color it nicely
+    rew_col = COL_GOOD if rew > 75 else (COL_WARN if rew > 40 else COL_BAD)
+    
+    screen.blit(font_title.render(f"{rew:.1f} / 100", True, rew_col), (lx+15, ry+45))
+    screen.blit(font_small.render("Calculated from Sat. & Cost Efficiency", True, COL_TEXT), (lx+15, ry+75))
     
     # 4. Graph
     gy = ry + 110 + 20
-    draw_graph(screen, list(sim.reward_history), (lx, gy, w, 120), COL_WARN, "Reward History")
+    draw_graph(screen, list(sim.reward_history), (lx, gy, w, 120), COL_WARN, "Score History")
     
     # 5. Log
     log_y = gy + 140
@@ -739,40 +788,142 @@ def draw_settings_tab(screen, sim, bounds, elements, scroll_y=0):
     screen.blit(font_small.render("Note: Higher Time Scale increases CPU usage.", True, COL_WARN), (lx, y_off + 20))
     return logical_y + 50 - ly
 
+# --- HELPER TO DECODE STATE ---
+def decode_state(state):
+    period, congestion = state
+    # e.g. ('MORN', ('HIGH', 'LOW'))
+    
+    t_map = {"MORN": "Morning Rush", "NOON": "Midday", "EVE": "Evening Rush", "OFF": "Off-Peak"}
+    time_str = t_map.get(period, period)
+    
+    line1 = "L1 OK"
+    if congestion[0] == "HIGH": line1 = "L1 Busy"
+    elif congestion[0] == "MED": line1 = "L1 Moderate"
+    
+    line2 = "L2 OK"
+    if len(congestion) > 1:
+        if congestion[1] == "HIGH": line2 = "L2 Busy"
+        elif congestion[1] == "MED": line2 = "L2 Moderate"
+        
+    return time_str, line1, line2
+
+def decode_action(action):
+    # e.g. ADD_L1 -> "Add Train (Line 1)"
+    if action == "WAIT": return "Hold (No Change)"
+    parts = action.split("_")
+    op = "Add Train" if parts[0] == "ADD" else "Remove Train"
+    line = parts[1].replace("L", "Line ")
+    return f"{op} ({line})"
+
 def draw_analytics_overlay(screen, sim):
     s = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     s.fill(COL_OVERLAY_BG)
     screen.blit(s, (0,0))
     
-    mx, my, mw, mh = 100, 100, WIDTH-200, HEIGHT-200
+    # Panel Dimensions
+    mx, my = 100, 100
+    mw, mh = WIDTH-200, HEIGHT-200
+    
+    # Main Card
     pygame.draw.rect(screen, COL_PANEL, (mx, my, mw, mh), border_radius=12)
-    pygame.draw.rect(screen, COL_ACCENT, (mx, my, mw, mh), 2, border_radius=12)
+    pygame.draw.rect(screen, (50, 50, 60), (mx, my, mw, mh), 2, border_radius=12)
     
-    screen.blit(font_title.render("AI Agent Analytics", True, COL_TEXT), (mx+30, my+30))
+    # --- HEADER ---
+    screen.blit(font_title.render("AI Strategy Insights", True, COL_TEXT), (mx+30, my+30))
+    screen.blit(font_ui.render("Real-time breakdown of Agent decision making", True, COL_SUBTEXT), (mx+30, my+65))
     
-    qx, qy = mx + 50, my + 100
-    screen.blit(font_header.render("Q-Table Heatmap (State-Action Values)", True, COL_SUBTEXT), (qx, qy-30))
+    # --- LEFT COLUMN: METRICS BREAKDOWN ---
+    col1_x = mx + 30
+    col1_y = my + 110
+    col1_w = 250
     
-    actions = sim.actions
-    states = list(sim.agent.q_table.keys())
-    unique_states = list(set([k[0] for k in states]))[:15]
+    # 1. Total Score
+    pygame.draw.rect(screen, (35, 37, 45), (col1_x, col1_y, col1_w, 120), border_radius=8)
+    screen.blit(font_bold.render("Performance Score", True, COL_ACCENT), (col1_x+15, col1_y+15))
     
-    cell_w = 80
-    cell_h = 30
+    score_val = sim.current_reward
+    score_col = COL_GOOD if score_val > 70 else (COL_WARN if score_val > 40 else COL_BAD)
     
-    for i, a in enumerate(actions):
-        txt = font_small.render(a, True, COL_TEXT)
-        screen.blit(txt, (qx + 100 + i*cell_w, qy))
+    font_huge = pygame.font.SysFont("Arial", 48, bold=True)
+    score_surf = font_huge.render(f"{int(score_val)}", True, score_col)
+    screen.blit(score_surf, (col1_x+15, col1_y+45))
+    screen.blit(font_ui.render("/ 100", True, COL_SUBTEXT), (col1_x+15 + score_surf.get_width() + 10, col1_y+65))
+    
+    # 2. Components
+    col1_y2 = col1_y + 140
+    pygame.draw.rect(screen, (35, 37, 45), (col1_x, col1_y2, col1_w, 160), border_radius=8)
+    screen.blit(font_bold.render("Score Components", True, COL_TEXT), (col1_x+15, col1_y2+15))
+    
+    # Sat
+    curr_sat = sim.satisfaction_history[-1] if sim.satisfaction_history else 0
+    screen.blit(font_small.render("Customer Happiness", True, COL_SUBTEXT), (col1_x+15, col1_y2+45))
+    screen.blit(font_bold.render(f"{int(curr_sat)} / 100", True, COL_GOOD), (col1_x+15, col1_y2+60))
+    
+    # Cost Efficiency
+    screen.blit(font_small.render("Cost Efficiency", True, COL_SUBTEXT), (col1_x+15, col1_y2+95))
+    screen.blit(font_bold.render(f"{int(sim.cost_score)} / 100", True, COL_WARN), (col1_x+15, col1_y2+110))
+    
+    # --- RIGHT COLUMN: STRATEGY TABLE ---
+    col2_x = mx + 310
+    col2_y = my + 110
+    col2_w = mw - 340
+    col2_h = mh - 150
+    
+    pygame.draw.rect(screen, (35, 37, 45), (col2_x, col2_y, col2_w, col2_h), border_radius=8)
+    
+    # Table Header
+    headers = ["Scenario", "Line 1 Status", "Line 2 Status", "AI Best Strategy"]
+    col_widths = [120, 100, 100, 200]
+    curr_x = col2_x + 20
+    for i, h in enumerate(headers):
+        screen.blit(font_bold.render(h, True, COL_SUBTEXT), (curr_x, col2_y + 15))
+        curr_x += col_widths[i]
         
-    for j, state_tuple in enumerate(unique_states):
-        lbl = f"{state_tuple[0]} {state_tuple[1][:2]}..."
-        screen.blit(font_small.render(lbl, True, COL_TEXT), (qx, qy + 30 + j*cell_h))
-        for i, act in enumerate(actions):
-            val = sim.agent.q_table.get((state_tuple, act), 0.0)
-            norm = max(0, min(1, (val + 10) / 20))
-            col = (int(255*(1-norm)), int(255*norm), 50)
-            pygame.draw.rect(screen, col, (qx + 100 + i*cell_w, qy + 30 + j*cell_h, cell_w-2, cell_h-2))
-            
+    pygame.draw.line(screen, (60, 60, 70), (col2_x+10, col2_y+40), (col2_x+col2_w-10, col2_y+40))
+    
+    # Table Rows (Top States)
+    # Find most interesting states (states with highest max Q-value or just visited ones)
+    states = list(sim.agent.q_table.keys())
+    # Group by state
+    state_groups = defaultdict(list) # State -> [(Action, Q)]
+    for (s, a) in states:
+        state_groups[s].append((a, sim.agent.q_table[(s,a)]))
+        
+    # Sort states by highest Q-value (most "solved" states)
+    sorted_states = sorted(state_groups.keys(), key=lambda s: max([v for k,v in state_groups[s]]), reverse=True)
+    
+    row_y = col2_y + 55
+    for i, state in enumerate(sorted_states[:12]): # Show top 12
+        time_str, l1, l2 = decode_state(state)
+        
+        # Get best action for this state
+        actions = state_groups[state]
+        best_act, best_q = max(actions, key=lambda x: x[1])
+        act_str = decode_action(best_act)
+        
+        # Color code action
+        act_col = COL_TEXT
+        if "Add" in act_str: act_col = COL_GOOD
+        elif "Remove" in act_str: act_col = COL_BAD
+        elif "Hold" in act_str: act_col = COL_SUBTEXT
+        
+        # Draw Row
+        curr_x = col2_x + 20
+        screen.blit(font_ui.render(time_str, True, COL_TEXT), (curr_x, row_y))
+        curr_x += col_widths[0]
+        
+        l1_col = COL_BAD if "Busy" in l1 else (COL_WARN if "Mod" in l1 else COL_GOOD)
+        screen.blit(font_ui.render(l1, True, l1_col), (curr_x, row_y))
+        curr_x += col_widths[1]
+        
+        l2_col = COL_BAD if "Busy" in l2 else (COL_WARN if "Mod" in l2 else COL_GOOD)
+        screen.blit(font_ui.render(l2, True, l2_col), (curr_x, row_y))
+        curr_x += col_widths[2]
+        
+        screen.blit(font_ui.render(act_str, True, act_col), (curr_x, row_y))
+        
+        row_y += 30
+        
     screen.blit(font_ui.render("Press SPACE or click outside to close", True, COL_ACCENT), (mx+mw-300, my+mh-40))
 
 def draw_report_overlay(screen, sim):
