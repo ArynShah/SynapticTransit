@@ -22,7 +22,6 @@ except ImportError:
 pygame.init()
 
 # --- DYNAMIC RESOLUTION LOGIC ---
-# Get current screen dimensions
 info = pygame.display.Info()
 SCREEN_W = info.current_w
 SCREEN_H = info.current_h
@@ -31,18 +30,18 @@ SCREEN_H = info.current_h
 WIDTH = int(SCREEN_W * 0.9)
 HEIGHT = int(SCREEN_H * 0.9)
 
-# Clamp to reasonable limits to prevent it from being too small or huge
-WIDTH = max(1024, min(1800, WIDTH))
+# Safety clamps
+WIDTH = max(1024, min(1920, WIDTH))
 HEIGHT = max(700, min(1200, HEIGHT))
 
 # Dynamic Layout Ratios
-MAP_WIDTH = int(WIDTH * 0.65) # Map takes 65% of width
+MAP_WIDTH = int(WIDTH * 0.65)
 UI_WIDTH = WIDTH - MAP_WIDTH
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 pygame.display.set_caption("AURAI – Transit Optimization Environment")
 
-# LLM Configuration (Updated based on user input)
+# LLM Configuration
 LLM_CONFIG = {
     "model": "google/gemma-3-27b-it",
     "endpoint": "https://gemma-3-27b-3ca9s.paas.ai.telus.com/v1/completions",
@@ -73,7 +72,7 @@ COL_WARN = (241, 196, 15)
 COL_NEUTRAL = (60, 62, 70)
 COL_TAB_ACTIVE = (45, 47, 55)
 COL_TAB_INACTIVE = (25, 27, 35)
-COL_OVERLAY_BG = (15, 15, 20, 240) # Semi-transparent
+COL_OVERLAY_BG = (15, 15, 20, 240)
 
 # Fonts
 font_title = pygame.font.SysFont("Arial", 28, bold=True)
@@ -141,7 +140,6 @@ pos = {
 }
 
 edges_raw = [
-    # Line 1 West
     ("Vaughan MC", "Hwy 407"), ("Hwy 407", "Pioneer Village"), ("Pioneer Village", "York Univ"),
     ("York Univ", "Finch West"), ("Finch West", "Downsview"), ("Downsview", "Sheppard West"),
     ("Sheppard West", "Wilson"), ("Wilson", "Yorkdale"), ("Yorkdale", "Lawrence West"),
@@ -149,13 +147,11 @@ edges_raw = [
     ("St Clair W", "Dupont"), ("Dupont", "Spadina"), ("Spadina", "St George"), ("St George", "Museum"),
     ("Museum", "Queen's Park"), ("Queen's Park", "St Patrick"), ("St Patrick", "Osgoode"),
     ("Osgoode", "St Andrew"), ("St Andrew", "Union"),
-    # Line 1 East
     ("Union", "King"), ("King", "Queen"), ("Queen", "Dundas"), ("Dundas", "College"),
     ("College", "Wellesley"), ("Wellesley", "Bloor-Yonge"), ("Bloor-Yonge", "Rosedale"),
     ("Rosedale", "Summerhill"), ("Summerhill", "St Clair"), ("St Clair", "Davisville"),
     ("Davisville", "Eglinton"), ("Eglinton", "Lawrence"), ("Lawrence", "York Mills"),
     ("York Mills", "Sheppard-Yonge"), ("Sheppard-Yonge", "North York Ctr"), ("North York Ctr", "Finch"),
-    # Line 2
     ("Kipling", "Islington"), ("Islington", "Royal York"), ("Royal York", "Old Mill"),
     ("Old Mill", "Jane"), ("Jane", "Runnymede"), ("Runnymede", "High Park"), ("High Park", "Keele"),
     ("Keele", "Dundas West"), ("Dundas West", "Lansdowne"), ("Lansdowne", "Dufferin"),
@@ -165,9 +161,7 @@ edges_raw = [
     ("Broadview", "Chester"), ("Chester", "Pape"), ("Pape", "Donlands"), ("Donlands", "Greenwood"),
     ("Greenwood", "Coxwell"), ("Coxwell", "Woodbine"), ("Woodbine", "Main St"),
     ("Main St", "Victoria Park"), ("Victoria Park", "Warden"), ("Warden", "Kennedy"),
-    # Line 4
     ("Sheppard-Yonge", "Bayview"), ("Bayview", "Bessarion"), ("Bessarion", "Leslie"), ("Leslie", "Don Mills"),
-    # Line 6 Finch West
     ("Humber College", "Westmore"), ("Westmore", "Martin Grove"), ("Martin Grove", "Albion"),
     ("Albion", "Stevenson"), ("Stevenson", "Mount Olive"), ("Mount Olive", "Rowntree Mills"),
     ("Rowntree Mills", "Pearldale"), ("Pearldale", "Duncanwoods"), ("Duncanwoods", "Milvan Rumike"),
@@ -183,18 +177,13 @@ downtown_nodes = ["St George", "Bay", "Bloor-Yonge", "Wellesley", "College", "Du
 suburb_nodes = [n for n in stations if n not in downtown_nodes]
 
 # Categorize Edges by Line for RL
-line_map = {
-    "Line 1": [],
-    "Line 2": [],
-    "Line 4": [],
-    "Line 6": []
-}
+line_map = {"Line 1": [], "Line 2": [], "Line 4": [], "Line 6": []}
 for e in edges:
     u, v = e
     if "Humber" in u or "Finch West" in v or "Sentinel" in u: line_map["Line 6"].append(e)
     elif "Sheppard" in u and "Don Mills" in v: line_map["Line 4"].append(e)
     elif "Kipling" in u or "Kennedy" in v or "Bloor" in u: line_map["Line 2"].append(e)
-    else: line_map["Line 1"].append(e) 
+    else: line_map["Line 1"].append(e)
 
 # -----------------------------
 # 2.5 DYNAMIC MAP SCALING
@@ -243,14 +232,13 @@ else:
     ttc_map.fill((30, 30, 30))
     img_screen_x, img_screen_y = 0, 0
 
-
 # -----------------------------
 # 3. AI & SIMULATION LOGIC
 # -----------------------------
 
 class QLearningAgent:
     def __init__(self, actions, alpha=0.1, gamma=0.9, epsilon=0.2):
-        self.q_table = defaultdict(float) # Maps state tuple -> action values
+        self.q_table = defaultdict(float)
         self.actions = actions
         self.alpha = alpha
         self.gamma = gamma
@@ -274,12 +262,7 @@ class QLearningAgent:
 
 class DailyReporter:
     def __init__(self):
-        self.daily_stats = {
-            "total_satisfaction": 0,
-            "total_cost": 0,
-            "peak_congestion": 0,
-            "samples": 0
-        }
+        self.daily_stats = {"total_satisfaction": 0, "total_cost": 0, "peak_congestion": 0, "samples": 0}
         self.last_report = "Waiting for end of day..."
         self.is_loading = False
 
@@ -291,55 +274,32 @@ class DailyReporter:
 
     def generate_report(self, day_num):
         if self.daily_stats["samples"] == 0: return
-        
         avg_sat = self.daily_stats["total_satisfaction"] / self.daily_stats["samples"]
         avg_cost = self.daily_stats["total_cost"] / self.daily_stats["samples"]
         peak = self.daily_stats["peak_congestion"]
-        
-        # Reset for next day
         self.daily_stats = {"total_satisfaction": 0, "total_cost": 0, "peak_congestion": 0, "samples": 0}
         self.is_loading = True
         
         prompt = f"""You are an AI Transit Operator for Day {day_num}.
-Daily Stats:
-- Avg Customer Satisfaction: {avg_sat:.1f}%
-- Avg Hourly Cost: ${int(avg_cost)}
-- Peak Congestion Ratio: {peak:.2f} (Target < 1.0)
-
-Write a 1-sentence summary of your performance and 1 reason why you adjusted train frequencies.
-Output pure plain text only. Do not use asterisks, markdown, or special formatting characters.
-"""
+Stats: Sat: {avg_sat:.1f}%, Cost: ${int(avg_cost)}, Peak Congestion: {peak:.2f}.
+Write a 1-sentence summary of performance and 1 reason for adjustments. Plain text only."""
         threading.Thread(target=self._call_llm, args=(prompt,)).start()
 
     def _call_llm(self, prompt):
         try:
             if not HAS_REQUESTS:
-                import time
-                time.sleep(2)
-                self.last_report = f"AI REPORT (SIMULATED): Satisfaction was reasonable. I increased frequency on Line 1 during the morning rush to mitigate the {self.daily_stats.get('peak_congestion', 1.5):.2f}x congestion spike."
+                import time; time.sleep(2)
+                self.last_report = "AI REPORT (SIM): Satisfaction reasonable. Adjusted L1 frequency for morning rush."
             else:
-                headers = {
-                    "Authorization": f"Bearer {LLM_CONFIG['token']}",
-                    "Content-Type": "application/json"
-                }
-                data = {
-                    "model": LLM_CONFIG['model'],
-                    "prompt": prompt,
-                    "max_tokens": 300
-                }
-                
+                headers = {"Authorization": f"Bearer {LLM_CONFIG['token']}", "Content-Type": "application/json"}
+                data = {"model": LLM_CONFIG['model'], "prompt": prompt, "max_tokens": 300}
                 response = requests.post(LLM_CONFIG['endpoint'], headers=headers, json=data, timeout=8)
-                
                 if response.status_code == 200:
-                    res_json = response.json()
-                    # Parse Completion Response
-                    self.last_report = "AI REPORT: " + res_json['choices'][0]['text'].strip()
+                    self.last_report = "AI REPORT: " + response.json()['choices'][0]['text'].strip()
                 else:
-                    self.last_report = f"AI ERROR {response.status_code}: Could not generate report."
-                    
+                    self.last_report = f"AI ERROR {response.status_code}"
         except Exception as e:
-            self.last_report = f"AI OFFLINE: Using heuristic backup. ({str(e)})"
-        
+            self.last_report = f"AI OFFLINE: {str(e)}"
         self.is_loading = False
 
 class TransitSim:
@@ -351,9 +311,8 @@ class TransitSim:
         self.satisfaction_history = deque(maxlen=200)
         self.cost_history = deque(maxlen=200)
         self.reward_history = deque(maxlen=200) 
-        self.action_log = deque(maxlen=50) # Increased history for scrolling
+        self.action_log = deque(maxlen=50)
         self.log_scroll = 0
-        
         self.passengers_served = 0
         self.total_revenue = 0
         self.base_spawn_rate = 50
@@ -361,11 +320,7 @@ class TransitSim:
         self.time_speed = 1.0
         self.vehicle_capacity = DEFAULT_CAPACITY
         self.current_reward = 0.0
-        
-        # 0.0 = Cost Focused, 1.0 = Satisfaction Focused, 0.5 = Balanced
         self.ai_balance = 0.5
-        
-        # AI Init
         self.actions = ["WAIT", "ADD_L1", "REM_L1", "ADD_L2", "REM_L2", "ADD_L4", "REM_L4", "ADD_L6", "REM_L6"]
         self.agent = QLearningAgent(self.actions)
         self.reporter = DailyReporter()
@@ -386,22 +341,18 @@ class TransitSim:
         elif 11 <= h < 14: period = "NOON"
         elif 16 <= h < 19: period = "EVE"
         else: period = "OFF"
-        
         cong_levels = []
         for line_name in ["Line 1", "Line 2"]:
             relevant = line_map.get(line_name, [])
             if not relevant: 
                 cong_levels.append("LOW")
                 continue
-                
             total_load = sum([self.passenger_load[e] for e in relevant])
             total_cap = sum([self.vehicles[e] * self.vehicle_capacity for e in relevant])
             ratio = total_load / total_cap if total_cap > 0 else 1.0
-            
             if ratio > 0.9: cong_levels.append("HIGH")
             elif ratio > 0.5: cong_levels.append("MED")
             else: cong_levels.append("LOW")
-            
         return (period, tuple(cong_levels))
 
     def get_state_vector(self):
@@ -413,47 +364,30 @@ class TransitSim:
         return state
 
     def apply_action(self, action):
-        target_edges = []
-        delta = 0
         if action == "WAIT": return
-        
         parts = action.split("_")
-        act_type = parts[0]
-        line_code = parts[1]
-        
+        act_type, line_code = parts[0], parts[1]
         line_key = "Line 1"
         if line_code == "L2": line_key = "Line 2"
         elif line_code == "L4": line_key = "Line 4"
         elif line_code == "L6": line_key = "Line 6"
-        
         target_edges = line_map.get(line_key, [])
-        if act_type == "ADD": delta = 1
-        elif act_type == "REM": delta = -1
-        
+        delta = 1 if act_type == "ADD" else -1
         if not target_edges: return
         for e in target_edges:
             self.vehicles[e] = max(1, min(10, self.vehicles[e] + delta))
-            
         self.action_log.append(f"AI: {action} ({line_key})")
-        # Auto scroll to bottom
         self.log_scroll = 0
 
     def spawn_passengers(self):
         mult, mode = self.get_demand_profile()
         count = int(self.base_spawn_rate * mult * self.time_speed)
         new_load = {e: 0 for e in edges}
-        
         for _ in range(count):
             start, end = None, None
-            if mode == "INBOUND":
-                start = random.choice(suburb_nodes)
-                end = random.choice(downtown_nodes)
-            elif mode == "OUTBOUND":
-                start = random.choice(downtown_nodes)
-                end = random.choice(suburb_nodes)
-            else:
-                start = random.choice(stations)
-                end = random.choice(stations)
+            if mode == "INBOUND": start, end = random.choice(suburb_nodes), random.choice(downtown_nodes)
+            elif mode == "OUTBOUND": start, end = random.choice(downtown_nodes), random.choice(suburb_nodes)
+            else: start, end = random.choice(stations), random.choice(stations)
             if start == end: continue
             try:
                 path = nx.shortest_path(G, start, end)
@@ -466,40 +400,29 @@ class TransitSim:
         return count
 
     def calculate_metrics(self):
-        total_sat = 0
+        total_sat, peak_cong, current_op_cost = 0, 0, 0
         total_segments = len(edges)
-        current_op_cost = 0
-        peak_cong = 0
-        
         for e in edges:
             n_vehicles = max(1, self.vehicles[e])
             load = self.passenger_load[e]
             capacity = n_vehicles * self.vehicle_capacity
-            
             crowd_ratio = load / capacity
             if crowd_ratio > peak_cong: peak_cong = crowd_ratio
-            
             crowd_score = max(0, 1 - (crowd_ratio / 1.5))
             avg_wait = 15 / n_vehicles
             wait_score = max(0, 1 - (avg_wait / 20))
-            
             seg_sat = (W_CROWD * crowd_score) + (W_WAIT * wait_score) + (W_SPEED * 1.0)
             total_sat += seg_sat
             current_op_cost += n_vehicles * COST_PER_VEHICLE
-            
         avg_sat = (total_sat / total_segments) * 100
         self.satisfaction_history.append(avg_sat)
         self.cost_history.append(current_op_cost)
         
-        # --- Weighted Reward Calculation ---
-        # Increased Divisor from 250 to 400 to lower penalty and raise Reward Score
+        # Reward Calc
         norm_cost = current_op_cost / 400 
-        
         weighted_sat = avg_sat * self.ai_balance
         weighted_cost = norm_cost * (1.0 - self.ai_balance)
-        
         self.current_reward = weighted_sat - weighted_cost
-        
         self.reward_history.append(self.current_reward)
         self.reporter.log_step(avg_sat, current_op_cost, peak_cong)
 
@@ -517,22 +440,17 @@ class TransitSim:
         prev_time = self.time
         minutes_passed = dt * 15 * self.time_speed
         self.time += minutes_passed / 60
-        
         if int(self.time / 24) > int(prev_time / 24):
             self.day += 1
             self.reporter.generate_report(self.day)
-        
         new_pax = self.spawn_passengers()
         self.passengers_served += new_pax
         self.total_revenue += new_pax * TICKET_PRICE
-        
-        if int(self.time * 2) > int(prev_time * 2):
-            self.ai_step()
-            
+        if int(self.time * 2) > int(prev_time * 2): self.ai_step()
         self.calculate_metrics()
 
 # -----------------------------
-# 4. UI HELPER CLASSES
+# 4. UI HELPER CLASSES (Scroll-Aware)
 # -----------------------------
 
 class Button:
@@ -543,15 +461,21 @@ class Button:
         self.base_color = color
         self.hover = False
 
-    def draw(self, surf):
+    def draw(self, surf, scroll_y=0):
+        # Draw relative to scroll
+        draw_rect = self.rect.move(0, -scroll_y)
         col = COL_ACCENT_HOVER if self.hover else self.base_color
-        pygame.draw.rect(surf, col, self.rect, border_radius=6)
+        pygame.draw.rect(surf, col, draw_rect, border_radius=6)
         txt = font_bold.render(self.text, True, COL_TEXT)
-        surf.blit(txt, (self.rect.centerx - txt.get_width()//2, self.rect.centery - txt.get_height()//2))
+        surf.blit(txt, (draw_rect.centerx - txt.get_width()//2, draw_rect.centery - txt.get_height()//2))
 
-    def check_event(self, event):
-        if event.type == pygame.MOUSEMOTION: self.hover = self.rect.collidepoint(event.pos)
-        if event.type == pygame.MOUSEBUTTONDOWN and self.hover: self.callback()
+    def check_event(self, event, scroll_y=0):
+        # Check event with scroll offset logic
+        if event.type == pygame.MOUSEMOTION:
+            # Shift rect up by scroll_y to match screen position
+            self.hover = self.rect.move(0, -scroll_y).collidepoint(event.pos)
+        if event.type == pygame.MOUSEBUTTONDOWN and self.hover:
+            self.callback()
 
 class Slider:
     def __init__(self, x, y, w, min_val, max_val, label, is_int=True):
@@ -570,21 +494,27 @@ class Slider:
         self.val = self.min + (rel / self.rect.w) * (self.max - self.min)
         self.handle_x = self.rect.x + rel
 
-    def draw(self, surf):
-        # If label is empty, we skip text drawing here (handled externally)
+    def draw(self, surf, scroll_y=0):
+        draw_rect = self.rect.move(0, -scroll_y)
+        # Handle
+        handle_pos = (int(self.handle_x), draw_rect.centery)
+        
         if self.label:
             val_str = f"{int(self.val)}" if self.is_int else f"{self.val:.2f}"
             lbl = font_ui.render(f"{self.label}: {val_str}", True, COL_TEXT)
-            surf.blit(lbl, (self.rect.x, self.rect.y - 25))
+            surf.blit(lbl, (draw_rect.x, draw_rect.y - 25))
             
-        pygame.draw.rect(surf, COL_NEUTRAL, self.rect, border_radius=4)
+        pygame.draw.rect(surf, COL_NEUTRAL, draw_rect, border_radius=4)
         active_w = self.handle_x - self.rect.x
-        pygame.draw.rect(surf, COL_ACCENT, (self.rect.x, self.rect.y, active_w, self.rect.h), border_radius=4)
-        pygame.draw.circle(surf, COL_TEXT, (int(self.handle_x), self.rect.centery), 8)
+        pygame.draw.rect(surf, COL_ACCENT, (draw_rect.x, draw_rect.y, active_w, draw_rect.h), border_radius=4)
+        pygame.draw.circle(surf, COL_TEXT, handle_pos, 8)
 
-    def check_event(self, event):
+    def check_event(self, event, scroll_y=0):
+        draw_rect = self.rect.move(0, -scroll_y)
+        handle_center = (int(self.handle_x), draw_rect.centery)
+        
         if event.type == pygame.MOUSEBUTTONDOWN:
-            if self.rect.collidepoint(event.pos) or abs(event.pos[0] - self.handle_x) < 15 and abs(event.pos[1] - self.rect.centery) < 15:
+            if draw_rect.collidepoint(event.pos) or abs(event.pos[0] - handle_center[0]) < 15 and abs(event.pos[1] - handle_center[1]) < 15:
                 self.dragging = True
                 self.update_val(event.pos[0])
         elif event.type == pygame.MOUSEBUTTONUP: self.dragging = False
@@ -615,12 +545,10 @@ def draw_bezier_curve(surface, color, p1, p2, control, width):
 
 def draw_network(surface, sim, mode, mouse_pos):
     if mode == 2: return
-
     for u, v in edges:
         edge = tuple(sorted((u, v)))
         p1 = map_coords(*pos[u])
         p2 = map_coords(*pos[v])
-        
         col = (60, 60, 60)
         if mode == 0:
             load = sim.passenger_load[edge]
@@ -629,35 +557,20 @@ def draw_network(surface, sim, mode, mouse_pos):
             col = COL_GOOD
             if ratio > 0.8: col = COL_WARN
             if ratio > 1.0: col = COL_BAD
-        
         width = 4 + int(sim.vehicles[edge])
-        
         is_union_loop = False
         control = (0,0)
         if "Union" in edge:
             other = u if v == "Union" else v
-            if other == "St Andrew":
-                is_union_loop = True
-                cx = pos["St Andrew"][0]
-                cy = pos["Union"][1]
-                control = map_coords(cx, cy)
-            elif other == "King":
-                is_union_loop = True
-                cx = pos["King"][0]
-                cy = pos["Union"][1]
-                control = map_coords(cx, cy)
-        
-        if is_union_loop:
-            draw_bezier_curve(surface, col, p1, p2, control, width)
-        else:
-            pygame.draw.line(surface, col, p1, p2, width)
-        
+            if other == "St Andrew": is_union_loop, cx, cy = True, pos["St Andrew"][0], pos["Union"][1]; control = map_coords(cx, cy)
+            elif other == "King": is_union_loop, cx, cy = True, pos["King"][0], pos["Union"][1]; control = map_coords(cx, cy)
+        if is_union_loop: draw_bezier_curve(surface, col, p1, p2, control, width)
+        else: pygame.draw.line(surface, col, p1, p2, width)
         if mode == 0 and sim.vehicles[edge] > 3:
              mid = ((p1[0]+p2[0])//2, (p1[1]+p2[1])//2)
              pygame.draw.circle(surface, COL_BG, mid, 8)
              v_txt = font_small.render(str(sim.vehicles[edge]), True, COL_TEXT)
              surface.blit(v_txt, (mid[0]-3, mid[1]-6))
-
     for n in stations:
         p = map_coords(*pos[n])
         dist = math.hypot(mouse_pos[0]-p[0], mouse_pos[1]-p[1])
@@ -668,8 +581,7 @@ def draw_network(surface, sim, mode, mouse_pos):
              pygame.draw.circle(surface, COL_ACCENT, p, radius + 3, 2)
              display_name = n.replace(" L2", "")
              lbl = font_small.render(display_name, True, COL_TEXT)
-             lx = p[0] + 17
-             ly = p[1] - 5 - lbl.get_height()
+             lx, ly = p[0] + 17, p[1] - 5 - lbl.get_height()
              if lx + lbl.get_width() > MAP_WIDTH - 10: lx = p[0] - 17 - lbl.get_width()
              if ly < 10: ly = p[1] + 15
              bg_rect = pygame.Rect(lx - 5, ly - 3, lbl.get_width() + 10, lbl.get_height() + 6)
@@ -679,82 +591,82 @@ def draw_network(surface, sim, mode, mouse_pos):
 def draw_graph(surf, data, rect, color, label):
     pygame.draw.rect(surf, (20, 22, 28), rect, border_radius=8)
     if len(data) < 2: return
-    max_val = max(data) if max(data) > 0 else 1
-    min_val = min(data) if min(data) < 0 else 0
+    max_val, min_val = max(data) if max(data) > 0 else 1, min(data) if min(data) < 0 else 0
     rng = max_val - min_val if max_val != min_val else 1
-    
     points = []
-    pad = 5
-    inner_w = rect[2] - 2*pad
-    inner_h = rect[3] - 2*pad
-    
+    pad, inner_w, inner_h = 5, rect[2] - 10, rect[3] - 10
     for i, val in enumerate(data):
         x = rect[0] + pad + (i / len(data)) * inner_w
         y = rect[1] + rect[3] - pad - ((val - min_val) / rng * inner_h)
         points.append((x, y))
     if len(points) > 1: pygame.draw.lines(surf, color, False, points, 2)
-    
-    # Draw label above graph to avoid cut-off
     lbl = font_small.render(f"{label}: {int(data[-1])}", True, color)
-    surf.blit(lbl, (rect[0] + 5, rect[1] - 20)) # Moved up
+    surf.blit(lbl, (rect[0] + 5, rect[1] - 20))
 
-# --- UI TAB FUNCTIONS ---
+# --- UI TAB FUNCTIONS (SCROLL-AWARE) ---
 
-def draw_dashboard_tab(screen, sim, bounds, elements):
+def draw_dashboard_tab(screen, sim, bounds, elements, scroll_y=0):
     lx, ly, w, h = bounds
+    start_y = ly - scroll_y
+    
     card_h = 100
-    pygame.draw.rect(screen, (35, 37, 45), (lx, ly, w, card_h), border_radius=8)
-    screen.blit(font_ui.render("Customer Satisfaction", True, COL_SUBTEXT), (lx+15, ly+15))
+    pygame.draw.rect(screen, (35, 37, 45), (lx, start_y, w, card_h), border_radius=8)
+    screen.blit(font_ui.render("Customer Satisfaction", True, COL_SUBTEXT), (lx+15, start_y+15))
     curr_sat = sim.satisfaction_history[-1] if sim.satisfaction_history else 0
     bar_w = w - 30
-    pygame.draw.rect(screen, COL_NEUTRAL, (lx+15, ly+40, bar_w, 10), border_radius=5)
+    pygame.draw.rect(screen, COL_NEUTRAL, (lx+15, start_y+40, bar_w, 10), border_radius=5)
     fill_w = int((curr_sat / 100) * bar_w)
     fill_col = COL_GOOD if curr_sat > 75 else (COL_WARN if curr_sat > 45 else COL_BAD)
-    pygame.draw.rect(screen, fill_col, (lx+15, ly+40, fill_w, 10), border_radius=5)
-    screen.blit(font_title.render(f"{curr_sat:.1f}%", True, COL_TEXT), (lx+15 + bar_w - 90, ly+10))
+    pygame.draw.rect(screen, fill_col, (lx+15, start_y+40, fill_w, 10), border_radius=5)
+    screen.blit(font_title.render(f"{curr_sat:.1f}%", True, COL_TEXT), (lx+15 + bar_w - 90, start_y+10))
     curr_cost = sim.cost_history[-1] if sim.cost_history else 0
-    screen.blit(font_small.render(f"Operating Cost: ${int(curr_cost):,}/hr", True, COL_SUBTEXT), (lx+15, ly+65))
-    screen.blit(font_small.render(f"Total Served: {sim.passengers_served:,}", True, COL_SUBTEXT), (lx+15 + w//2, ly+65))
+    screen.blit(font_small.render(f"Operating Cost: ${int(curr_cost):,}/hr", True, COL_SUBTEXT), (lx+15, start_y+65))
+    screen.blit(font_small.render(f"Total Served: {sim.passengers_served:,}", True, COL_SUBTEXT), (lx+15 + w//2, start_y+65))
 
     graph_h = 140
-    gy = ly + card_h + 30 # Increased spacing for external labels
+    gy = start_y + card_h + 30
     draw_graph(screen, list(sim.satisfaction_history), (lx, gy, w, graph_h), COL_ACCENT, "Satisfaction")
     draw_graph(screen, list(sim.cost_history), (lx, gy + graph_h + 30, w, graph_h), COL_BAD, "Cost")
 
-    leg_y = h - 100
+    leg_y = gy + graph_h * 2 + 50
     screen.blit(font_bold.render("Map Legend", True, COL_TEXT), (lx, leg_y))
     screen.blit(font_small.render("Line Thickness = Frequency", True, COL_SUBTEXT), (lx, leg_y+25))
     screen.blit(font_small.render("Green = Good Flow", True, COL_GOOD), (lx, leg_y+45))
     screen.blit(font_small.render("Red = Congested", True, COL_BAD), (lx, leg_y+65))
-    elements["btn_view"].rect.topleft = (lx, gy + graph_h * 2 + 50)
-    elements["btn_view"].draw(screen)
+    
+    elements["btn_view"].rect.topleft = (lx, leg_y + 90)
+    elements["btn_view"].draw(screen, scroll_y)
+    
+    return leg_y + 140 - start_y + scroll_y # Returns total height
 
-def draw_ai_tab(screen, sim, bounds, elements):
+def draw_ai_tab(screen, sim, bounds, elements, scroll_y=0):
     lx, ly, w, h = bounds
+    start_y = ly - scroll_y
+    
     # 1. Header & Status
     status_col = COL_GOOD if sim.ai_enabled else COL_NEUTRAL
     status_txt = "ONLINE" if sim.ai_enabled else "OFFLINE"
-    pygame.draw.rect(screen, (35, 37, 45), (lx, ly, w, 60), border_radius=8)
-    screen.blit(font_header.render("RL Agent Status:", True, COL_TEXT), (lx+15, ly+18))
-    screen.blit(font_header.render(status_txt, True, status_col), (lx+180, ly+18))
+    pygame.draw.rect(screen, (35, 37, 45), (lx, start_y, w, 60), border_radius=8)
+    screen.blit(font_header.render("RL Agent Status:", True, COL_TEXT), (lx+15, start_y+18))
+    screen.blit(font_header.render(status_txt, True, status_col), (lx+180, start_y+18))
     
-    # 2. Optimization Slider (Below Header)
-    slider_y = ly + 80
+    # 2. Optimization Slider
+    slider_y = start_y + 80
     pygame.draw.rect(screen, (35, 37, 45), (lx, slider_y, w, 70), border_radius=8)
-    elements["slider_balance"].rect.topleft = (lx + 20, slider_y + 35)
+    
+    # Update real positions for hit testing logic
+    elements["slider_balance"].rect.topleft = (lx + 20, ly + 115) # Logical pos (unscrolled y + offset)
     elements["slider_balance"].rect.width = w - 40
     elements["slider_balance"].update_val(elements["slider_balance"].handle_x)
-    elements["slider_balance"].draw(screen)
+    elements["slider_balance"].draw(screen, scroll_y)
     
-    # Draw Label with value side-by-side
     val_str = f"{elements['slider_balance'].val:.2f}"
     label_surf = font_small.render(f"Optimization Goal: {val_str}", True, COL_SUBTEXT)
     screen.blit(label_surf, (lx + 20, slider_y + 10))
-    
     screen.blit(font_small.render("Cost Focus", True, COL_BAD), (lx + 20, slider_y + 50))
     screen.blit(font_small.render("Sat. Focus", True, COL_GOOD), (lx + w - 80, slider_y + 50))
     
-    # 3. Reward Signal (Below Slider)
+    # 3. Reward Signal
     ry = slider_y + 90
     pygame.draw.rect(screen, (35, 37, 45), (lx, ry, w, 100), border_radius=8)
     screen.blit(font_ui.render("Current Reward Signal", True, COL_SUBTEXT), (lx+15, ry+15))
@@ -763,68 +675,66 @@ def draw_ai_tab(screen, sim, bounds, elements):
     screen.blit(font_title.render(f"{rew:.2f}", True, rew_col), (lx+15, ry+45))
     screen.blit(font_small.render("Formula: (Sat * W) - (Cost * (1-W))", True, COL_TEXT), (lx+15, ry+75))
     
-    # 4. Graph (Below Signal)
-    gy = ry + 110 + 20 # Extra space for label
+    # 4. Graph
+    gy = ry + 110 + 20
     draw_graph(screen, list(sim.reward_history), (lx, gy, w, 120), COL_WARN, "Reward History")
     
-    # 5. Log (Below Graph, Scrollable)
+    # 5. Log
     log_y = gy + 140
-    # Responsive Log Height: Occupy remaining space minus report area (roughly 140px)
-    log_h = max(100, h - (log_y - ly) - 140)
-    
+    log_h = 150
     pygame.draw.rect(screen, (20, 20, 25), (lx, log_y, w, log_h), border_radius=8)
     screen.blit(font_small.render("> Agent Action Log (Scrollable)", True, COL_ACCENT), (lx+10, log_y+10))
     
-    # Clipping Region for Log
     log_content_rect = pygame.Rect(lx, log_y + 30, w, log_h - 40)
-    old_clip = screen.get_clip()
-    screen.set_clip(log_content_rect)
-    
-    log_list = list(sim.action_log) # Most recent at end
-    line_h = 18
-    # Start drawing from bottom-up based on scroll
-    # scroll = 0 means show latest at bottom
-    total_lines = len(log_list)
-    visible_lines = (log_h - 40) // line_h
-    
-    # Calculate Y for last item
-    # If scroll is 0, last item is at bottom of rect
-    bottom_y = log_y + log_h - 10
-    
-    for i, log in enumerate(reversed(log_list)):
-        y_pos = bottom_y - (i * line_h) + sim.log_scroll
-        if y_pos < log_y + 20: continue # Above top
-        if y_pos > log_y + log_h: continue # Below bottom
-        screen.blit(font_mono.render(log, True, COL_TEXT), (lx+15, y_pos - line_h))
-        
-    screen.set_clip(old_clip)
+    # Only clip if logic visible
+    if log_y < HEIGHT and log_y + log_h > 0:
+        old_clip = screen.get_clip()
+        screen.set_clip(log_content_rect.clip(old_clip))
+        log_list = list(sim.action_log)
+        line_h = 18
+        bottom_y = log_y + log_h - 10
+        for i, log in enumerate(reversed(log_list)):
+            y_pos = bottom_y - (i * line_h) + sim.log_scroll
+            if y_pos < log_y + 20: continue 
+            if y_pos > log_y + log_h: continue
+            screen.blit(font_mono.render(log, True, COL_TEXT), (lx+15, y_pos - line_h))
+        screen.set_clip(old_clip)
 
-    # 6. Report Section (Bottom)
+    # 6. Report Section
     rep_y = log_y + log_h + 20
     pygame.draw.rect(screen, (25, 30, 40), (lx, rep_y, w, 80), border_radius=8)
     screen.blit(font_bold.render("Daily AI Report", True, COL_TAB_ACTIVE), (lx+10, rep_y+15))
-    elements["btn_view_report"].rect.topleft = (lx + w - 160, rep_y + 20)
-    elements["btn_view_report"].draw(screen)
     
-    elements["btn_ai"].rect.topleft = (lx, rep_y + 100)
-    elements["btn_ai"].draw(screen)
+    # Update button positions
+    elements["btn_view_report"].rect.topleft = (lx + w - 160, ly + (rep_y - start_y) + 20)
+    elements["btn_view_report"].draw(screen, scroll_y)
     
-    elements["btn_analytics"].rect.topleft = (lx + 200, rep_y + 100)
-    elements["btn_analytics"].draw(screen)
+    elements["btn_ai"].rect.topleft = (lx, ly + (rep_y - start_y) + 100)
+    elements["btn_ai"].draw(screen, scroll_y)
     
-    return pygame.Rect(lx, log_y, w, log_h) # Return log rect for hit testing
+    elements["btn_analytics"].rect.topleft = (lx + 200, ly + (rep_y - start_y) + 100)
+    elements["btn_analytics"].draw(screen, scroll_y)
+    
+    return (rep_y + 150 - start_y), pygame.Rect(lx, log_y, w, log_h) # Return total height + log rect
 
-def draw_settings_tab(screen, sim, bounds, elements):
+def draw_settings_tab(screen, sim, bounds, elements, scroll_y=0):
     lx, ly, w, h = bounds
-    screen.blit(font_header.render("Simulation Parameters", True, COL_TEXT), (lx, ly))
-    y_off = ly + 50
+    start_y = ly - scroll_y
+    screen.blit(font_header.render("Simulation Parameters", True, COL_TEXT), (lx, start_y))
+    y_off = start_y + 50
+    
+    # Offset logic for sliders
+    logical_y = ly + 50
     for s in elements["sliders"]:
         s.rect.x = lx
-        s.rect.y = y_off
+        s.rect.y = logical_y
         s.handle_x = s.rect.x + (s.rect.w * ((s.val - s.min)/(s.max - s.min)))
-        s.draw(screen)
+        s.draw(screen, scroll_y)
         y_off += 80
+        logical_y += 80
+        
     screen.blit(font_small.render("Note: Higher Time Scale increases CPU usage.", True, COL_WARN), (lx, y_off + 20))
+    return logical_y + 50 - ly
 
 def draw_analytics_overlay(screen, sim):
     s = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -896,9 +806,14 @@ def main():
     clock = pygame.time.Clock()
     sim = TransitSim()
     
-    # --- Dynamic Layout Constants ---
+    # Dynamic Constants
     LEFT_MARGIN = MAP_WIDTH + 20
     PANEL_W = UI_WIDTH - 40
+    HEADER_HEIGHT = 180
+    
+    # Global UI State
+    ui_scroll_y = 0
+    max_ui_scroll = 0
     
     # UI Elements
     btn_view = Button(0, 0, 180, 40, "View: Heatmap", lambda: None)
@@ -939,7 +854,6 @@ def main():
     slider_cap = Slider(0, 0, PANEL_W, 50, 400, "Train Capacity")
     slider_cap.val = 150
     
-    # New Optimization Balance Slider
     slider_balance = Slider(0, 0, 200, 0.0, 1.0, "", is_int=False)
     slider_balance.val = 0.5
     
@@ -958,12 +872,15 @@ def main():
     tab_w = PANEL_W // 3
     for i, t in enumerate(tabs):
         def make_cb(idx): return lambda: set_tab(idx)
-        def set_tab(idx): nonlocal current_tab; current_tab = idx
-        b = Button(LEFT_MARGIN + i*tab_w, 150, tab_w-2, 35, t, make_cb(i), COL_TAB_INACTIVE)
+        def set_tab(idx): 
+            nonlocal current_tab, ui_scroll_y
+            current_tab = idx
+            ui_scroll_y = 0 # Reset scroll on tab change
+        b = Button(LEFT_MARGIN + i*tab_w, 130, tab_w-2, 35, t, make_cb(i), COL_TAB_INACTIVE)
         tab_buttons.append(b)
 
     running = True
-    log_rect = pygame.Rect(0,0,0,0)
+    log_rect = pygame.Rect(0,0,0,0) # Tracks location of internal AI log
     
     while running:
         dt = clock.tick(FPS) / 1000.0
@@ -973,37 +890,39 @@ def main():
             if event.type == pygame.QUIT: running = False
             
             if show_analytics:
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                    show_analytics = False
-                if event.type == pygame.MOUSEBUTTONDOWN:
-                    if mouse_pos[0] < 100 or mouse_pos[0] > WIDTH-100: show_analytics = False
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE: show_analytics = False
+                if event.type == pygame.MOUSEBUTTONDOWN and (mouse_pos[0] < 100 or mouse_pos[0] > WIDTH-100): show_analytics = False
             elif show_report:
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                    show_report = False
-                if event.type == pygame.MOUSEBUTTONDOWN:
-                    # Simple close if click outside center box
-                    if mouse_pos[0] < WIDTH//2 - 300 or mouse_pos[0] > WIDTH//2 + 300: show_report = False
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE: show_report = False
+                if event.type == pygame.MOUSEBUTTONDOWN and (mouse_pos[0] < WIDTH//2 - 300 or mouse_pos[0] > WIDTH//2 + 300): show_report = False
             else:
+                # Handle Main UI Scroll
+                if event.type == pygame.MOUSEWHEEL:
+                    # If over the internal log, scroll that
+                    if current_tab == 1 and log_rect.collidepoint(mouse_pos):
+                        sim.log_scroll += event.y * 20
+                        if sim.log_scroll < 0: sim.log_scroll = 0
+                        max_log_scroll = max(0, len(sim.action_log) * 18 - 100)
+                        if sim.log_scroll > max_log_scroll: sim.log_scroll = max_log_scroll
+                    # Otherwise scroll main panel if mouse is on right side
+                    elif mouse_pos[0] > MAP_WIDTH:
+                        ui_scroll_y -= event.y * 30
+                        if ui_scroll_y < 0: ui_scroll_y = 0
+                        if ui_scroll_y > max_ui_scroll: ui_scroll_y = max_ui_scroll
+
+                # UI Interactions
                 for b in tab_buttons: b.check_event(event)
-                if current_tab == 0: btn_view.check_event(event)
+                
+                # We need to pass the scroll offset to input checks
+                if current_tab == 0: 
+                    btn_view.check_event(event, ui_scroll_y)
                 if current_tab == 1: 
-                    btn_ai.check_event(event)
-                    btn_analytics.check_event(event)
-                    btn_view_report.check_event(event)
-                    elements["slider_balance"].check_event(event)
-                    
-                    # Log Scrolling
-                    if event.type == pygame.MOUSEWHEEL:
-                        if log_rect.collidepoint(mouse_pos):
-                            sim.log_scroll += event.y * 20
-                            # Clamp: Can't scroll below 0
-                            if sim.log_scroll < 0: sim.log_scroll = 0
-                            # Upper limit approximation
-                            max_scroll = max(0, len(sim.action_log) * 18 - 100)
-                            if sim.log_scroll > max_scroll: sim.log_scroll = max_scroll
-                            
+                    btn_ai.check_event(event, ui_scroll_y)
+                    btn_analytics.check_event(event, ui_scroll_y)
+                    btn_view_report.check_event(event, ui_scroll_y)
+                    elements["slider_balance"].check_event(event, ui_scroll_y)
                 if current_tab == 2: 
-                    for s in elements["sliders"]: s.check_event(event)
+                    for s in elements["sliders"]: s.check_event(event, ui_scroll_y)
             
         if not show_analytics and not show_report:
             sim.base_spawn_rate = slider_spawn.val
@@ -1016,28 +935,49 @@ def main():
         screen.blit(ttc_map, (img_screen_x, img_screen_y))
         draw_network(screen, sim, view_mode, mouse_pos)
         
+        # --- UI Panel Drawing ---
+        # 1. Background
         pygame.draw.rect(screen, COL_PANEL, (MAP_WIDTH, 0, UI_WIDTH, HEIGHT))
         pygame.draw.line(screen, (0,0,0), (MAP_WIDTH, 0), (MAP_WIDTH, HEIGHT), 2)
         
+        # 2. Fixed Header
         lx = LEFT_MARGIN
         time_str = format_time_ampm(sim.time)
         profile, mode = sim.get_demand_profile()
         
-        screen.blit(font_title.render("AURAI Dashboard", True, COL_ACCENT), (lx, 30))
-        screen.blit(font_ui.render(f"Sim Time: {time_str} (Day {sim.day})", True, COL_TEXT), (lx, 70))
+        screen.blit(font_title.render("AURAI Dashboard", True, COL_ACCENT), (lx, 20))
+        screen.blit(font_ui.render(f"Sim Time: {time_str} (Day {sim.day})", True, COL_TEXT), (lx, 60))
         mode_col = COL_WARN if "Rush" in mode or profile > 1.5 else COL_GOOD
         if mode == "INBOUND": mode_col = COL_WARN
         if mode == "OUTBOUND": mode_col = COL_BAD
-        screen.blit(font_ui.render(f"Traffic Mode: {mode}", True, mode_col), (lx, 95))
+        screen.blit(font_ui.render(f"Traffic Mode: {mode}", True, mode_col), (lx, 85))
         
         for i, b in enumerate(tab_buttons):
             b.base_color = COL_TAB_ACTIVE if i == current_tab else COL_TAB_INACTIVE
             b.draw(screen)
             
-        content_rect = (lx, 200, PANEL_W, HEIGHT - 200)
-        if current_tab == 0: draw_dashboard_tab(screen, sim, content_rect, elements)
-        elif current_tab == 1: log_rect = draw_ai_tab(screen, sim, content_rect, elements)
-        elif current_tab == 2: draw_settings_tab(screen, sim, content_rect, elements)
+        # 3. Scrollable Content Area
+        # Clip everything below header to the panel area
+        content_rect = pygame.Rect(MAP_WIDTH, HEADER_HEIGHT, UI_WIDTH, HEIGHT - HEADER_HEIGHT)
+        old_clip = screen.get_clip()
+        screen.set_clip(content_rect)
+        
+        content_bounds = (lx, HEADER_HEIGHT + 20, PANEL_W, HEIGHT)
+        content_h = 0
+        
+        if current_tab == 0:
+            content_h = draw_dashboard_tab(screen, sim, content_bounds, elements, ui_scroll_y)
+        elif current_tab == 1:
+            content_h, log_rect = draw_ai_tab(screen, sim, content_bounds, elements, ui_scroll_y)
+        elif current_tab == 2:
+            content_h = draw_settings_tab(screen, sim, content_bounds, elements, ui_scroll_y)
+            
+        # Update max scroll based on drawn content
+        # If content height > available view height, enable scroll
+        view_h = HEIGHT - HEADER_HEIGHT - 40
+        max_ui_scroll = max(0, content_h - view_h + 100) # Extra buffer
+        
+        screen.set_clip(old_clip)
 
         if show_analytics: draw_analytics_overlay(screen, sim)
         if show_report: draw_report_overlay(screen, sim)
