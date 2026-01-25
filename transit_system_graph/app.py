@@ -634,7 +634,10 @@ def draw_dashboard_tab(screen, sim, bounds, elements, scroll_y=0):
     screen.blit(font_small.render("Green = Good Flow", True, COL_GOOD), (lx, leg_y+45))
     screen.blit(font_small.render("Red = Congested", True, COL_BAD), (lx, leg_y+65))
     
-    elements["btn_view"].rect.topleft = (lx, leg_y + 90)
+    # Calculate logical offset for button rect
+    # leg_y is visual, start_y is visual top. Diff is the logical offset from top.
+    view_btn_y_offset = (leg_y + 90) - start_y
+    elements["btn_view"].rect.topleft = (lx, ly + view_btn_y_offset)
     elements["btn_view"].draw(screen, scroll_y)
     
     return leg_y + 140 - start_y + scroll_y # Returns total height
