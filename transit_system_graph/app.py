@@ -21,10 +21,25 @@ except ImportError:
 # -----------------------------
 pygame.init()
 
-WIDTH, HEIGHT = 1600, 1000
-MAP_WIDTH = 1100
+# --- DYNAMIC RESOLUTION LOGIC ---
+# Get current screen dimensions
+info = pygame.display.Info()
+SCREEN_W = info.current_w
+SCREEN_H = info.current_h
+
+# Set window size to 90% of screen size to ensure it fits with decorations
+WIDTH = int(SCREEN_W * 0.9)
+HEIGHT = int(SCREEN_H * 0.9)
+
+# Clamp to reasonable limits to prevent it from being too small or huge
+WIDTH = max(1024, min(1800, WIDTH))
+HEIGHT = max(700, min(1200, HEIGHT))
+
+# Dynamic Layout Ratios
+MAP_WIDTH = int(WIDTH * 0.65) # Map takes 65% of width
 UI_WIDTH = WIDTH - MAP_WIDTH
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
+
+screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 pygame.display.set_caption("AURAI – Transit Optimization Environment")
 
 # LLM Configuration (Updated based on user input)
@@ -754,7 +769,9 @@ def draw_ai_tab(screen, sim, bounds, elements):
     
     # 5. Log (Below Graph, Scrollable)
     log_y = gy + 140
-    log_h = 150
+    # Responsive Log Height: Occupy remaining space minus report area (roughly 140px)
+    log_h = max(100, h - (log_y - ly) - 140)
+    
     pygame.draw.rect(screen, (20, 20, 25), (lx, log_y, w, log_h), border_radius=8)
     screen.blit(font_small.render("> Agent Action Log (Scrollable)", True, COL_ACCENT), (lx+10, log_y+10))
     
@@ -879,6 +896,7 @@ def main():
     clock = pygame.time.Clock()
     sim = TransitSim()
     
+    # --- Dynamic Layout Constants ---
     LEFT_MARGIN = MAP_WIDTH + 20
     PANEL_W = UI_WIDTH - 40
     
