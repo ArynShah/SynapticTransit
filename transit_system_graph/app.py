@@ -296,7 +296,7 @@ Daily Stats:
 a Goal of 0.00 means you want to completely optimize cost, while 1.00 means you want to completely optimize Satisfaction)
 
 Write a 1-sentence summary of your performance and 1 reason why you adjusted train frequencies.
-Output pure plain text only. Do not use asterisks, markdown, or special formatting characters.
+Output pure plain text only. Do not use asterisks, markdown, or special formatting characters. Also do not include any new line characters.
 """
         threading.Thread(target=self._call_llm, args=(prompt,)).start()
 
