@@ -278,17 +278,26 @@ class DailyReporter:
         self.daily_stats["peak_congestion"] = max(self.daily_stats["peak_congestion"], congestion)
         self.daily_stats["samples"] += 1
 
-    def generate_report(self, day_num):
+    def generate_report(self, day_num, ai_balance):
         if self.daily_stats["samples"] == 0: return
         avg_sat = self.daily_stats["total_satisfaction"] / self.daily_stats["samples"]
         avg_cost = self.daily_stats["total_cost"] / self.daily_stats["samples"]
         peak = self.daily_stats["peak_congestion"]
+        val_str = f"{ai_balance:.2f}"
         self.daily_stats = {"total_satisfaction": 0, "total_cost": 0, "peak_congestion": 0, "samples": 0}
         self.is_loading = True
         
         prompt = f"""You are an AI Transit Operator for Day {day_num}.
-Stats: Sat: {avg_sat:.1f}%, Cost: ${int(avg_cost)}, Peak Congestion: {peak:.2f}.
-Write a 1-sentence summary of performance and 1 reason for adjustments. Plain text only."""
+Daily Stats:
+- Avg Customer Satisfaction: {avg_sat:.1f}%
+- Avg Hourly Cost: ${int(avg_cost)}
+- Peak Congestion Ratio: {peak:.2f} (Target < 1.0)
+- Optimization Goal: {val_str} (determines how split you want the optimization of Satisfaction and Cost, 
+a Goal of 0.00 means you want to completely optimize cost, while 1.00 means you want to completely optimize Satisfaction)
+
+Write a 1-sentence summary of your performance and 1 reason why you adjusted train frequencies.
+Output pure plain text only. Do not use asterisks, markdown, or special formatting characters.
+"""
         threading.Thread(target=self._call_llm, args=(prompt,)).start()
 
     def _call_llm(self, prompt):
@@ -489,7 +498,7 @@ class TransitSim:
         self.time += minutes_passed / 60
         if int(self.time / 24) > int(prev_time / 24):
             self.day += 1
-            self.reporter.generate_report(self.day)
+            self.reporter.generate_report(self.day, self.ai_balance)
         new_pax = self.spawn_passengers()
         self.passengers_served += new_pax
         self.total_revenue += new_pax * TICKET_PRICE
