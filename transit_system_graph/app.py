@@ -9,15 +9,15 @@ WIDTH, HEIGHT = 400, 331
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("AURAI – TTC Simulation")
 
-ttc_map = pygame.image.load("assets/ttc_map.png").convert_alpha()
+ttc_map = pygame.image.load("assets/blob ttc.png").convert_alpha()
 
 
 # -----------------------------
 # 1. CONFIGURATION
 # -----------------------------
 SCREEN_WIDTH = 1200
-SCREEN_HEIGHT = 1000
-MAP_AREA_WIDTH = 600  # Reserve right side for UI
+SCREEN_HEIGHT = 700
+MAP_AREA_WIDTH = 800  # Reserve right side for UI
 FPS = 60
 # Scale map to fit left panel
 ttc_map = pygame.transform.smoothscale(
@@ -92,35 +92,216 @@ class Slider:
 G = nx.Graph()
 
 stations = [
-    "Finch", "North York Ctr", "Sheppard", "York Mills",
-    "St Clair", "Eglinton", "Davisville", "Summerhill", "Rosedale",
-    "Bloor-Yonge", "Dundas", "Queen", "King", "Union", "St George",
-    "Spadina", "Bathurst", "Kipling", "Islington"
+    "Vaughan Metropolitan Centre", "Highway 407", "Pioneer Village", "York University",
+    "Finch West", "Downsview Park", "Sheppard West", "Wilson", "Yorkdale", "Lawrence West", "Glencairn",
+    "Cedarvale", "St Clair West", "Dupont", "Spadina", "St George", "Museum", "Queen's Park", "St Patrick",
+    "Osgoode", "St Andrew", "Union", "King", "Queen", "TMU", "College", "Wellesley",
+    "Bloor-Yonge", "Rosedale", "Summerhill", "St Clair", "Davisville", "Eglinton", "Lawrence", "York Mills", 
+    "Sheppard-Yonge", "North York Centre", "Finch", "Kipling", "Islington", "Royal York", "Old Mill", "Jane", 
+    "Runnymede", "High Park", "Keele", "Dundas West", "Lansdowne", "Dufferin", "Ossington", "Christie",
+    "Bathurst", "Bay", "Bloor-Yonge", "Sherbourne", "Castle Frank", "Broadview", "Chester", "Pape", 
+    "Donlands", "Greenwood", "Coxwell", "Woodbine", "Main Street", "Victoria Park", "Warden", "Kennedy", "Humber College",
+    "Westmore", "Martin Grove", "Albion", "Stevenson", "Mount Olive", "Rowntree Mills", "Pearldale", "Duncanwoods", "Milvan Rumike", 
+    "Emery", "Signet Arrow", "Norfinch Oakdale", "Jane and Finch", "Driftwood", "Tobermory", "Sentinel", "Finch West", "Sheppard-Yonge", "Bayview", 
+    "Bessarion", "Leslie", "Don Mills"
 ]
+
 G.add_nodes_from(stations)
 
 # Abstract coordinates for the map
 pos = {
-    "Finch": (0, 5), "North York Ctr": (0, 4), "Sheppard": (0, 3),
-    "York Mills": (0, 2), "Eglinton": (0, 1), "St Clair": (0, 0),
-    "Davisville": (0, -0.5), "Summerhill": (0, -1), "Rosedale": (0, -2),
-    "Bloor-Yonge": (0, -3), "Dundas": (1, -3), "Queen": (2, -3),
-    "King": (3, -3), "Union": (4, -3), "St George": (-1, -3),
-    "Spadina": (-2, -3), "Bathurst": (-3, -3), "Islington": (-4, -3),
-    "Kipling": (-5, -3)
+    # Line 1 Yonge-University
+    "Vaughan Metropolitan Centre": (183, 53),
+    "Highway 407": (183, 75),
+    "Pioneer Village": (205, 98),
+    "York University": (227, 121),
+    "Downsview Park": (270, 165),
+    "Sheppard West": (292, 187),
+    "Wilson": (292, 210),
+    "Yorkdale": (292, 228),
+    "Lawrence West": (292, 245),
+    "Glencairn": (292, 263),
+    "Cedarvale": (292, 281),
+    "St Clair West": (326, 317),
+    "Dupont": (344, 342),
+    "Spadina": (344, 365),
+    "St George": (367, 372),
+    "Museum": (368, 404),
+    "Queen's Park": (368, 435),
+    "St Patrick": (368, 467),
+    "Osgoode": (368, 498),
+    "St Andrew": (368, 529),
+    "Union": (391, 561),
+    "King": (414, 529),
+    "Queen": (414, 498),
+    "TMU": (414, 466),
+    "College": (414, 435),
+    "Wellesley": (414, 403),
+    "Bloor-Yonge": (414, 372),
+    "Rosedale": (414, 351),
+    "Summerhill": (414, 333),
+    "St Clair": (414, 316),
+    "Davisville": (414, 298),
+    "Eglinton": (414, 281),
+    "Lawrence": (414, 245),
+    "York Mills": (414, 210),
+    "Sheppard-Yonge": (414, 187),
+    "North York Centre": (414, 165),
+    "Finch": (414, 142),
+    # Line 2 Bloor-Danforth
+    "Kipling": (88, 372),
+    "Islington": (105, 372),
+    "Royal York": (124, 372),
+    "Old Mill": (141, 372),
+    "Jane": (159, 372),
+    "Runnymede": (176, 372),
+    "High Park": (194, 372),
+    "Keele": (211, 372),
+    "Dundas West": (229, 372),
+    "Lansdowne": (247, 372),
+    "Dufferin": (263, 372),
+    "Ossington": (281, 372),
+    "Christie": (299, 372),
+    "Bathurst": (316, 372),
+    "Spadina": (344, 372),
+    "St George": (367, 372),
+    "Bay": (391, 372),
+    "Bloor-Yonge": (414, 372),
+    "Sherbourne": (442, 372),
+    "Castle Frank": (459, 372),
+    "Broadview": (476, 372),
+    "Chester": (495, 372),
+    "Pape": (512, 372),
+    "Donlands": (529, 372),
+    "Greenwood": (547, 372),
+    "Coxwell": (565, 372),
+    "Woodbine": (583, 372),
+    "Main Street": (600, 372),
+    "Victoria Park": (629, 341),
+    "Warden": (659, 311),
+    "Kennedy": (688, 281),
+
+    # Line 6 Finch West
+    "Humber College": (43, 159),
+    "Westmore": (55, 143),
+    "Martin Grove": (67, 143),
+    "Albion": (79, 143),
+    "Stevenson": (91, 143),
+    "Mount Olive": (103, 143),
+    "Rowntree Mills": (115, 143),
+    "Pearldale": (126, 143),
+    "Duncanwoods": (138, 143),
+    "Milvan Rumike": (150, 143),
+    "Emery": (161, 143),
+    "Signet Arrow": (173, 143),
+    "Norfinch Oakdale": (185, 143),
+    "Jane and Finch": (197, 143),
+    "Driftwood": (209, 143),
+    "Tobermory": (221, 143),
+    "Sentinel": (233, 143),
+    "Finch West": (249, 143),
+
+    # Line 4 Sheppard
+    "Sheppard-Yonge": (414, 188),
+    "Bayview": (445, 187),
+    "Bessarion": (476, 187),
+    "Leslie": (507, 187),
+    "Don Mills": (538, 187)
 }
 
+
 edges_raw = [
-    ("Finch", "North York Ctr"), ("North York Ctr", "Sheppard"),
-    ("Sheppard", "York Mills"), ("York Mills", "St Clair"),
-    ("St Clair", "Eglinton"), ("Eglinton", "Davisville"),
-    ("Davisville", "Summerhill"), ("Summerhill", "Rosedale"),
-    ("Rosedale", "Bloor-Yonge"), ("Bloor-Yonge", "Dundas"),
-    ("Dundas", "Queen"), ("Queen", "King"), ("King", "Union"),
-    ("Kipling", "Islington"), ("Islington", "Bathurst"),
-    ("Bathurst", "Spadina"), ("Spadina", "St George"),
-    ("St George", "Bloor-Yonge")
+    # Line 1 Yonge-University (North Loop)
+    ("Vaughan Metropolitan Centre", "Highway 407"),
+    ("Highway 407", "Pioneer Village"),
+    ("Pioneer Village", "York University"),
+    ("York University", "Finch West"),
+    ("Finch West", "Downsview Park"),
+    ("Downsview Park", "Sheppard West"),
+    ("Sheppard West", "Wilson"),
+    ("Wilson", "Yorkdale"),
+    ("Yorkdale", "Lawrence West"),
+    ("Lawrence West", "Glencairn"),
+    ("Glencairn", "Cedarvale"),
+    ("Cedarvale", "St Clair West"),
+    ("St Clair West", "Dupont"),
+    ("Dupont", "Spadina"),
+    ("Spadina", "St George"),
+    ("St George", "Museum"),
+    ("Museum", "Queen's Park"),
+    ("Queen's Park", "St Patrick"),
+    ("St Patrick", "Osgoode"),
+    ("Osgoode", "St Andrew"),
+    ("St Andrew", "Union"),
+    ("Union", "King"),
+    ("King", "Queen"),
+    ("Queen", "TMU"),
+    ("TMU", "College"),
+    ("College", "Wellesley"),
+    ("Wellesley", "Bloor-Yonge"),
+    ("Bloor-Yonge", "Rosedale"),
+    ("Rosedale", "Summerhill"),
+    ("Summerhill", "St Clair"),
+    ("St Clair", "Davisville"),
+    ("Davisville", "Eglinton"),
+    ("Eglinton", "Lawrence"),
+    ("Lawrence", "York Mills"),
+    ("York Mills", "Sheppard-Yonge"),
+    ("Sheppard-Yonge", "North York Centre"),
+    ("North York Centre", "Finch"),
+    # Line 2 Bloor-Danforth
+    ("Kipling", "Islington"),
+    ("Islington", "Royal York"),
+    ("Royal York", "Old Mill"),
+    ("Old Mill", "Jane"),
+    ("Jane", "Runnymede"),
+    ("Runnymede", "High Park"),
+    ("High Park", "Keele"),
+    ("Keele", "Dundas West"),
+    ("Dundas West", "Lansdowne"),
+    ("Lansdowne", "Dufferin"),
+    ("Dufferin", "Ossington"),
+    ("Ossington", "Christie"),
+    ("Christie", "Bathurst"),
+    ("Bathurst", "Bloor-Yonge"),
+    ("Bloor-Yonge", "Sherbourne"),
+    ("Sherbourne", "Castle Frank"),
+    ("Castle Frank", "Broadview"),
+    ("Broadview", "Chester"),
+    ("Chester", "Pape"),
+    ("Pape", "Donlands"),
+    ("Donlands", "Greenwood"),
+    ("Greenwood", "Coxwell"),
+    ("Coxwell", "Woodbine"),
+    ("Woodbine", "Main Street"),
+    ("Main Street", "Victoria Park"),
+    ("Victoria Park", "Warden"),
+    ("Warden", "Kennedy"),
+    # Line 6 Finch West
+    ("Humber College", "Westmore"),
+    ("Westmore", "Martin Grove"),
+    ("Martin Grove", "Albion"),
+    ("Albion", "Stevenson"),
+    ("Stevenson", "Mount Olive"),
+    ("Mount Olive", "Rowntree Mills"),
+    ("Rowntree Mills", "Pearldale"),
+    ("Pearldale", "Duncanwoods"),
+    ("Duncanwoods", "Milvan Rumike"),
+    ("Milvan Rumike", "Emery"),
+    ("Emery", "Signet Arrow"),
+    ("Signet Arrow", "Norfinch Oakdale"),
+    ("Norfinch Oakdale", "Jane and Finch"),
+    ("Jane and Finch", "Driftwood"),
+    ("Driftwood", "Tobermory"),
+    ("Tobermory", "Sentinel"),
+    ("Sentinel", "Finch West"),
+    # Line 4 Sheppard
+    ("Sheppard-Yonge", "Bayview"),
+    ("Bayview", "Bessarion"),
+    ("Bessarion", "Leslie"),
+    ("Leslie", "Don Mills")
 ]
+
 edges = [tuple(sorted(e)) for e in edges_raw]
 G.add_edges_from(edges)
 
@@ -237,6 +418,8 @@ def draw_chart(surface, data, rect):
         
     if len(points) > 1:
         pygame.draw.lines(surface, BLUE_TTC, False, points, 2)
+
+
 
 # -----------------------------
 # 6. MAIN LOOP
@@ -371,7 +554,7 @@ def main():
         draw_chart(screen, satisfaction_history, (950, 400, 230, 150))
         
         # Legend
-        ly = 600
+        ly = 250
         screen.blit(font_ui.render("Legend:", True, BLACK), (950, ly))
         pygame.draw.circle(screen, GREEN_OK, (960, ly+30), 5)
         screen.blit(font_ui.render("Good Flow", True, BLACK), (975, ly+20))
@@ -380,7 +563,7 @@ def main():
 
         pygame.display.flip()
         clock.tick(FPS)
-
+    
     pygame.quit()
 
 if __name__ == "__main__":
