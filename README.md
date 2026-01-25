@@ -3,86 +3,74 @@ AURAI – AI-Driven Transit Optimization Simulator
 
 AURAI is an interactive transit simulation that models a large urban subway system and uses reinforcement learning to optimize train frequencies based on passenger demand, congestion, and operating cost. The project combines graph theory, simulation modeling, and real-time visualization.
 
+FEATURES
 
+Large-scale subway network modeled as a graph of stations and connections
 
+Real-time passenger flow simulation with time-of-day demand patterns
 
-Features
+Live performance metrics including congestion, cost, and customer satisfaction
 
-- Large-scale subway network modeled as a graph of stations and connections
+Reinforcement learning agent that dynamically adjusts train frequencies
 
-- Real-time passenger flow simulation with time-of-day demand patterns
+Optional AI-generated daily performance summaries
 
-- Live metrics including congestion, cost, and customer satisfaction
+Interactive graphical interface for visualization and control
 
-- Reinforcement learning agent that dynamically adjusts train frequencies
+TECH STACK
 
-- Optional AI-generated daily performance summaries
+Language
 
-- Interactive graphical interface for visualization and control
+Python 3
 
-Tech Stack
+Libraries
 
-Language:
+pygame – graphics, UI, and real-time interaction
 
-- Python 3
+networkx – graph modeling and routing
 
-Libraries:
+numpy – numerical operations and calculations
 
-- pygame (graphics, UI, and real-time interaction)
+Core Concepts
 
-- networkx (graph modeling and routing)
+Graph theory
 
-- numpy (numerical operations and calculations)
+Reinforcement learning (Q-learning)
 
-Concepts:
+Simulation modeling
 
-- Graph theory
+AI-assisted decision making
 
-- Reinforcement learning (Q-learning)
+INSTALLATION
 
-- Simulation modeling
+Requirements
 
-- AI-assisted decision making
+Python 3.9 or newer
 
-- Installation
+pip
 
-Requirements:
-
-- Python 3.9 or newer
-
-- pip
-
-
-
-
-Install dependencies:
+Install dependencies
 pip install pygame networkx numpy
 
-How to Run
+HOW TO RUN
 
-Run the main application file:
+Run the main application file
 python app.py
 
-The window will automatically scale to your screen resolution.
+The application window will automatically scale to your screen resolution.
 
-How the Simulation Works
+HOW THE SIMULATION WORKS
 
 The subway system is represented as a graph where nodes are stations and edges are track segments. Passengers are generated dynamically based on the time of day, with higher demand during morning and evening rush hours.
 
-Passengers travel through the network using shortest-path routing. Each connection tracks passenger load, train count, capacity, and congestion levels, which directly affect performance metrics.
+Passengers travel through the network using shortest-path routing. Each connection tracks passenger load, train count, capacity, and congestion levels. These values directly influence system performance metrics.
 
+AI AGENT
 
+The AI agent uses reinforcement learning to decide whether to increase, decrease, or maintain train frequency on different subway lines. Decisions are based on current congestion levels and time-of-day conditions.
 
+The reward function balances customer satisfaction against operating cost, allowing the agent to improve its strategy gradually over time.
 
-AI Agent
+NOTES
 
-The AI agent uses reinforcement learning to decide whether to increase, decrease, or maintain train frequency on different lines. Decisions are based on current congestion levels and time periods.
-
-The reward function balances customer satisfaction against operating cost, and the agent improves its strategy over time.
-
-
-
-
-Notes
-
-This project is a simulation intended for experimentation and visualization. It is not designed to represent a real-world transit planning system. Passenger behavior and system dynamics are simplified for clarity and performance.
+This project is a simulation intended for experimentation and visualization. It is not designed to represent a real-world transit planning system. Passenger behavior and system dynamics are simplified to improve clarity and performance.
