@@ -73,4 +73,4 @@ The reward function balances customer satisfaction against operating cost, allow
 
 NOTES
 
-This project is a simulation intended for experimentation and visualization. It is not designed to represent a real-world transit planning system. Passenger behavior and system dynamics are simplified to improve clarity and performance.
+This project is a simulation intended for experimentation and visualization. Passenger behavior and system dynamics are simplified to improve clarity and performance.
