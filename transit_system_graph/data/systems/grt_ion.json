@@ -1,0 +1,49 @@
+{
+  "id": "grt_ion",
+  "name": "GRT ION LRT",
+  "city": "Waterloo Region",
+  "currency": "$",
+  "ticket_price": 4.00,
+  "cost_per_vehicle": 85,
+  "default_capacity": 180,
+  "base_spawn_rate": 32,
+  "stations": {
+    "Conestoga": { "pos": [210, 80], "zone": "suburb" },
+    "Northfield": { "pos": [210, 125], "zone": "suburb" },
+    "R&T Park": { "pos": [210, 170], "zone": "suburb" },
+    "Univ of Waterloo": { "pos": [210, 215], "zone": "downtown" },
+    "Laurier-Waterloo Pk": { "pos": [210, 260], "zone": "downtown" },
+    "Waterloo Public Sq": { "pos": [250, 300], "zone": "core" },
+    "Willis Way": { "pos": [290, 300], "zone": "core" },
+    "Allen": { "pos": [330, 330], "zone": "downtown" },
+    "Grand River Hosp": { "pos": [365, 365], "zone": "downtown" },
+    "Central Station": { "pos": [400, 400], "zone": "core" },
+    "Victoria Park": { "pos": [435, 435], "zone": "core" },
+    "Queen": { "pos": [470, 435], "zone": "core" },
+    "Frederick": { "pos": [505, 435], "zone": "downtown" },
+    "Kitchener Market": { "pos": [540, 435], "zone": "downtown" },
+    "Borden": { "pos": [575, 470], "zone": "suburb" },
+    "Mill": { "pos": [610, 505], "zone": "suburb" },
+    "Block Line": { "pos": [645, 540], "zone": "suburb" },
+    "Fairway": { "pos": [680, 575], "zone": "suburb" }
+  },
+  "lines": [
+    {
+      "id": "ION",
+      "name": "301 ION Light Rail",
+      "short": "301",
+      "color": "#0082C8",
+      "stations": [
+        "Conestoga", "Northfield", "R&T Park", "Univ of Waterloo",
+        "Laurier-Waterloo Pk", "Waterloo Public Sq", "Willis Way", "Allen",
+        "Grand River Hosp", "Central Station", "Victoria Park", "Queen",
+        "Frederick", "Kitchener Market", "Borden", "Mill", "Block Line", "Fairway"
+      ],
+      "curves": [
+        { "from": "Laurier-Waterloo Pk", "to": "Waterloo Public Sq", "control": [210, 300] },
+        { "from": "Willis Way", "to": "Allen", "control": [330, 300] },
+        { "from": "Victoria Park", "to": "Queen", "control": [452, 435] }
+      ]
+    }
+  ]
+}

@@ -1,76 +1,132 @@
 # SynapticTransit
-SynapticTransit – AI-Driven Transit Optimization Simulator
 
-SynapticTransit is an interactive transit simulation that models a large urban subway system and uses reinforcement learning to optimize train frequencies based on passenger demand, congestion, and operating cost. The project combines graph theory, simulation modeling, and real-time visualization.
+**Multi-system reinforcement learning environment for real-time urban rail headway optimization.**
 
-FEATURES
+SynapticTransit models urban transit networks as weighted graphs driven by non-stationary origin–destination (OD) demand, exposing a decoupled fixed-timestep simulation loop to interchangeable RL control policies — **Factored Tabular Q-Learning** and a **shared-weight PyTorch Deep Q-Network (DQN)** — paired with a pure-vector schematic visualizer.
 
-Large-scale subway network modeled as a graph of stations and connections
+---
 
-Real-time passenger flow simulation with time-of-day demand patterns
+## Problem Formulation
 
-Live performance metrics including congestion, cost, and customer satisfaction
+Fixed train schedules systematically misallocate rolling stock across asymmetric peak/off-peak demand regimes. SynapticTransit frames dynamic line-frequency control as a **multi-objective Markov Decision Process (MDP)** parameterized by an operator preference weight $\lambda \in [0, 1]$ (`Optimization Goal`):
 
-Reinforcement learning agent that dynamically adjusts train frequencies
+- **Graph Topology**: $G = (V, E)$ where vertices $V$ represent stations labeled by urban zone (`core`, `downtown`, `suburb`) and edges $E$ represent track segments assigned to one or more line topologies $L_k \subseteq E$. Interchanges emerge naturally wherever $| \{k : v \in L_k\} | \ge 2$.
+- **Demand Process**: Time-varying OD sampling with directional rush regimes (`INBOUND` 07:00–10:00, `MIXED` 11:00–14:00, `OUTBOUND` 16:00–19:00, `OFF-PEAK`, and `NIGHT`), routed over precomputed all-pairs shortest paths via NetworkX.
+- **State Space** (per line $L_k$):
+  - *Tabular (Factored Q-Learning)*: $(\text{period}, \text{bucket}(r_k), \text{bucket}(r_{\text{xfer}}))$ where $r_k$ is line load/capacity ratio and $r_{\text{xfer}} = \max_{j \ne k} r_j$ captures transfer pressure from intersecting corridors.
+  - *Continuous (PyTorch DQN)*:
+    $$s_k = \left[\sin\!\left(\tfrac{2\pi h}{24}\right),\; \cos\!\left(\tfrac{2\pi h}{24}\right),\; \frac{\min(r_k, 2.5)}{2.5},\; \frac{\min(r_{\text{xfer}}, 2.5)}{2.5},\; \frac{\bar{v}_k - 1}{9},\; \lambda\right] \in \mathbb{R}^6$$
+    Cyclical clock encoding avoids midnight discontinuities; conditioning on $\lambda$ enables real-time policy steering between cost minimization and rider satisfaction.
+- **Action Space**: Per-line discrete headway adjustments $a_k \in \{\text{HOLD}, \text{ADD}, \text{REMOVE}\}$, clamped to $[1, 10]$ vehicles per segment.
+- **Reward Signal**:
+  $$R_t = \lambda \cdot S_t + (1 - \lambda) \cdot C_t$$
+  combining normalized rider satisfaction $S_t$ (weighted crowding ratio, mean headway wait proxy, and traversal speed) with normalized fleet cost efficiency $C_t$. During policy updates, global network reward is blended 50/50 with line-local reward to improve credit assignment across independent corridors.
 
-Optional AI-generated daily performance summaries
+---
 
-Interactive graphical interface for visualization and control
+## RL Control Backends
 
-TECH STACK
+Both agents implement a shared abstract interface (`agents/base.py`) and can be hot-swapped live inside the UI without restarting the simulation:
 
-Language
+| Agent | Implementation | State Representation | Exploration | Key Properties |
+|---|---|---|---|---|
+| **Factored Q-Learning** | `agents/q_learning.py` | Discrete tuple per line | $\varepsilon$-greedy with exponential decay ($0.35 \to 0.05$) | Independent per-line Q-heads avoid joint-action blowup ($O(\|L\|)$ vs $O(3^{\|L\|})$) |
+| **PyTorch DQN** | `agents/dqn.py` | Continuous $\mathbb{R}^6$ vector | $\varepsilon$-greedy with exponential decay ($0.40 \to 0.05$) | Shared-weight 2-layer MLP (`6 → 64 → 64 → 3`), Huber loss (`SmoothL1Loss`), gradient clipping, replay buffer (`4,000`), periodic target network sync (`40` steps) |
 
-Python 3
+Because both controllers act at the **line level** using normalized observations, learned policies generalize structurally across systems of different sizes — from a single-line light rail corridor (**GRT ION**) to a multi-line heavy rail network (**TTC**).
 
-Libraries
+---
 
-pygame – graphics, UI, and real-time interaction
+## Architecture
 
-networkx – graph modeling and routing
+```text
+transit_system_graph/
+├── app.py                 # Launcher shim (delegates to main.py)
+├── main.py                # Event loop, layout management, HUD & modal orchestration
+├── config.py              # Simulation constants, timestep parameters, resource paths
+├── core/
+│   ├── network.py         # JSON -> NetworkX graph, line topology, automatic interchange detection
+│   ├── simulation.py      # Fixed-timestep accumulator, OD demand generator, MDP step loop
+│   └── reporter.py        # Local deterministic daily telemetry aggregator (no external APIs)
+├── agents/
+│   ├── base.py            # Abstract TransitAgent interface
+│   ├── q_learning.py      # Factored per-line tabular Q-learning with ε-decay
+│   └── dqn.py             # Shared-weight PyTorch DQN with replay buffer & target network
+├── render/
+│   ├── map_renderer.py    # Pure-vector schematic renderer, Bézier bends, pan/zoom, animated trains
+│   └── charts.py          # Anti-aliased area-filled telemetry sparklines
+├── ui/
+│   ├── theme.py           # Neutral obsidian/zinc palette, 2× supersampled SF Pro typography & AA helpers
+│   ├── widgets.py         # Buttons, sliders, toggles, segmented controls, system dropdown
+│   ├── panel.py           # Right-side telemetry dashboard, AI controls & settings tabs
+│   └── overlays.py        # Strategy Insights policy table & daily telemetry report modals
+└── data/systems/
+    ├── ttc.json           # Toronto TTC (Lines 1, 2, 4, 6 — 87 stations, 87 edges, 5 interchanges)
+    └── grt_ion.json       # Waterloo Region GRT ION LRT (301 — 18 stations, 17 edges)
+```
 
-numpy – numerical operations and calculations
+---
 
-Core Concepts
+## Engineering Design Notes
 
-Graph theory
+- **Fixed-Timestep Simulation**: Simulation time advances via a fixed `0.5`-minute tick accumulator (`core/simulation.py`). Scaling `Time Scale` from `0.5×` to `5.0×` executes more uniform ticks rather than multiplying per-frame passenger spawns, preserving consistent load dynamics across frame rates and playback speeds.
+- **Data-Driven Multi-System Schema**: Network topology, station zones, schematic coordinates, Bézier curve controls, fare prices, and fleet costs live entirely in `data/systems/*.json`. Edge-to-line membership and interchange detection are derived automatically at load time — adding a new city (e.g., NYC Subway) requires only dropping a new JSON file into `data/systems/`.
+- **Zero External API Dependencies**: Daily performance briefings are computed locally and deterministically from accumulated simulation telemetry. No API keys, tokens, or network requests are required.
+- **High-DPI Vector Rendering in Pygame**: Uses direct system font loading (`SFNS.ttf` / `SFNSMono.ttf` with cross-platform fallbacks), **2× supersampled cached text and rounded primitives**, and `pygame.gfxdraw` anti-aliased circles/rings to avoid raster blur and jagged edges.
 
-Reinforcement learning (Q-learning)
+---
 
-Simulation modeling
+## Quick Start
 
-AI-assisted decision making
+### Requirements
+- Python 3.9+
+- `pygame`, `networkx`, `numpy`, `torch`
 
-INSTALLATION
+### Install & Run
+```bash
+pip install pygame networkx numpy torch
+python3 transit_system_graph/app.py
+```
 
-Requirements
+### Controls
+| Input | Action |
+|---|---|
+| Drag on map | Pan camera |
+| Scroll on map | Zoom toward cursor |
+| `R` | Reset map view |
+| `SPACE` | Pause / resume simulation (or close open modal) |
+| `ESC` | Close open modal |
 
-Python 3.9 or newer
+---
 
-pip
+## Adding a New Transit System
 
-Install dependencies
-pip install pygame networkx numpy
+Create a new file `transit_system_graph/data/systems/<id>.json` following this schema — it is automatically discovered in the in-app selector on launch:
 
-HOW TO RUN
-
-Run the main application file
-python app.py
-
-The application window will automatically scale to your screen resolution.
-
-HOW THE SIMULATION WORKS
-
-The subway system is represented as a graph where nodes are stations and edges are track segments. Passengers are generated dynamically based on the time of day, with higher demand during morning and evening rush hours.
-
-Passengers travel through the network using shortest-path routing. Each connection tracks passenger load, train count, capacity, and congestion levels. These values directly influence system performance metrics.
-
-AI AGENT
-
-The AI agent uses reinforcement learning to decide whether to increase, decrease, or maintain train frequency on different subway lines. Decisions are based on current congestion levels and time-of-day conditions.
-
-The reward function balances customer satisfaction against operating cost, allowing the agent to improve its strategy gradually over time.
-
-NOTES
-
-This project is a simulation intended for experimentation and visualization. Passenger behavior and system dynamics are simplified to improve clarity and performance.
+```json
+{
+  "id": "example_rail",
+  "name": "Example Rail",
+  "city": "Metropolis",
+  "currency": "$",
+  "ticket_price": 3.50,
+  "cost_per_vehicle": 95,
+  "default_capacity": 160,
+  "base_spawn_rate": 40,
+  "stations": {
+    "North Term": { "pos": [200, 100], "zone": "suburb" },
+    "Central":    { "pos": [200, 300], "zone": "core" },
+    "South Term": { "pos": [200, 500], "zone": "suburb" }
+  },
+  "lines": [
+    {
+      "id": "L1",
+      "name": "Line 1 Express",
+      "short": "1",
+      "color": "#38BDF8",
+      "stations": ["North Term", "Central", "South Term"],
+      "curves": []
+    }
+  ]
+}
+```

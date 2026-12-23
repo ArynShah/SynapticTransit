@@ -1,8 +1,57 @@
-# PyInstaller outputs
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# PyInstaller / packaging outputs
 build/
 dist/
 *.spec
+*.egg-info/
+eggs/
+.eggs/
 
-# Python bytecode
-__pycache__/
-*.pyc
+# PyTorch / ML artifacts & checkpoints
+*.pt
+*.pth
+*.ckpt
+*.onnx
+runs/
+lightning_logs/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# macOS & OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+desktop.ini
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & temporary files
+*.log
+tmp/
+.cache/
