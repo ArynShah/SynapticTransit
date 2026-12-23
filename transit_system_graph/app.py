@@ -43,7 +43,7 @@ MAP_WIDTH = int(WIDTH * 0.65)
 UI_WIDTH = WIDTH - MAP_WIDTH
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
-pygame.display.set_caption("AURAI – Transit Optimization Environment")
+pygame.display.set_caption("SynapticTransit – Transit Optimization Environment")
 
 # LLM Configuration
 LLM_CONFIG = {
@@ -221,7 +221,7 @@ def map_coords(x, y):
     return (int(sx), int(sy))
 
 def load_map_image(filename):
-    paths = [filename, os.path.join("assets", filename), os.path.join("..", "assets", filename), os.path.join("aurai", "assets", filename)]
+    paths = [filename, os.path.join("assets", filename), os.path.join("..", "assets", filename), os.path.join("SynapticTransit", "assets", filename)]
     for p in paths:
         if os.path.exists(p): return pygame.image.load(p).convert_alpha()
     return None
@@ -1076,7 +1076,7 @@ def main():
         time_str = format_time_ampm(sim.time)
         profile, mode = sim.get_demand_profile()
         
-        screen.blit(font_title.render("AURAI Dashboard", True, COL_ACCENT), (lx, 20))
+        screen.blit(font_title.render("SynapticTransit Dashboard", True, COL_ACCENT), (lx, 20))
         screen.blit(font_ui.render(f"Sim Time: {time_str} (Day {sim.day})", True, COL_TEXT), (lx, 60))
         mode_col = COL_WARN if "Rush" in mode or profile > 1.5 else COL_GOOD
         if mode == "INBOUND": mode_col = COL_WARN

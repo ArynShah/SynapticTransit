@@ -1,7 +1,7 @@
-# aurai
-AURAI – AI-Driven Transit Optimization Simulator
+# SynapticTransit
+SynapticTransit – AI-Driven Transit Optimization Simulator
 
-AURAI is an interactive transit simulation that models a large urban subway system and uses reinforcement learning to optimize train frequencies based on passenger demand, congestion, and operating cost. The project combines graph theory, simulation modeling, and real-time visualization.
+SynapticTransit is an interactive transit simulation that models a large urban subway system and uses reinforcement learning to optimize train frequencies based on passenger demand, congestion, and operating cost. The project combines graph theory, simulation modeling, and real-time visualization.
 
 FEATURES
 
