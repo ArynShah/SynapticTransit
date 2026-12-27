@@ -42,7 +42,7 @@ Because both controllers act at the **line level** using normalized observations
 ```text
 transit_system_graph/
 ├── app.py                 # Launcher shim (delegates to main.py)
-├── main.py                # Event loop, layout management, HUD & modal orchestration
+├── main.py                # PySide6 (Qt 6) HiDPI application entry point
 ├── config.py              # Simulation constants, timestep parameters, resource paths
 ├── core/
 │   ├── network.py         # JSON -> NetworkX graph, line topology, automatic interchange detection
@@ -52,14 +52,13 @@ transit_system_graph/
 │   ├── base.py            # Abstract TransitAgent interface
 │   ├── q_learning.py      # Factored per-line tabular Q-learning with ε-decay
 │   └── dqn.py             # Shared-weight PyTorch DQN with replay buffer & target network
-├── render/
-│   ├── map_renderer.py    # Pure-vector schematic renderer, Bézier bends, pan/zoom, animated trains
-│   └── charts.py          # Anti-aliased area-filled telemetry sparklines
-├── ui/
-│   ├── theme.py           # Neutral obsidian/zinc palette, 2× supersampled SF Pro typography & AA helpers
-│   ├── widgets.py         # Buttons, sliders, toggles, segmented controls, system dropdown
-│   ├── panel.py           # Right-side telemetry dashboard, AI controls & settings tabs
-│   └── overlays.py        # Strategy Insights policy table & daily telemetry report modals
+├── ui_qt/
+│   ├── theme.py           # Neutral obsidian/zinc palette & Qt stylesheet (QSS)
+│   ├── map_widget.py      # Native Retina QPainter schematic renderer, Bézier bends, pan/zoom, animated trains
+│   ├── chart_widget.py    # Crisp HiDPI area-filled telemetry charts
+│   ├── corridor_widget.py # Per-line load & headway health bars
+│   ├── dialogs.py         # Strategy Insights policy table & daily telemetry report dialogs
+│   └── main_window.py     # Control-room layout, floating HUD & telemetry tabs
 └── data/systems/
     ├── ttc.json           # Toronto TTC (Lines 1, 2, 4, 6 — 87 stations, 87 edges, 5 interchanges)
     └── grt_ion.json       # Waterloo Region GRT ION LRT (301 — 18 stations, 17 edges)
@@ -72,7 +71,8 @@ transit_system_graph/
 - **Fixed-Timestep Simulation**: Simulation time advances via a fixed `0.5`-minute tick accumulator (`core/simulation.py`). Scaling `Time Scale` from `0.5×` to `5.0×` executes more uniform ticks rather than multiplying per-frame passenger spawns, preserving consistent load dynamics across frame rates and playback speeds.
 - **Data-Driven Multi-System Schema**: Network topology, station zones, schematic coordinates, Bézier curve controls, fare prices, and fleet costs live entirely in `data/systems/*.json`. Edge-to-line membership and interchange detection are derived automatically at load time — adding a new city (e.g., NYC Subway) requires only dropping a new JSON file into `data/systems/`.
 - **Zero External API Dependencies**: Daily performance briefings are computed locally and deterministically from accumulated simulation telemetry. No API keys, tokens, or network requests are required.
-- **High-DPI Vector Rendering in Pygame**: Uses direct system font loading (`SFNS.ttf` / `SFNSMono.ttf` with cross-platform fallbacks), **2× supersampled cached text and rounded primitives**, and `pygame.gfxdraw` anti-aliased circles/rings to avoid raster blur and jagged edges.
+- **Native Retina / HiDPI Rendering**: Migrated from Pygame to **PySide6 (Qt 6)** with `PassThrough` HiDPI scaling and anti-aliased `QPainter` vector rendering for razor-sharp typography, hairline borders, smooth curves, and immediate native window focus on macOS and Windows.
+- **Cross-Platform Releases**: Push a `v*` tag to trigger `.github/workflows/release.yml`, which builds and attaches both **macOS (`.app` zip)** and **Windows (`.exe`)** release artifacts via PyInstaller.
 
 ---
 
@@ -80,11 +80,11 @@ transit_system_graph/
 
 ### Requirements
 - Python 3.9+
-- `pygame`, `networkx`, `numpy`, `torch`
+- `PySide6`, `networkx`, `numpy`, `torch`
 
 ### Install & Run
 ```bash
-pip install pygame networkx numpy torch
+pip install PySide6 networkx numpy torch
 python3 transit_system_graph/app.py
 ```
 
@@ -94,8 +94,7 @@ python3 transit_system_graph/app.py
 | Drag on map | Pan camera |
 | Scroll on map | Zoom toward cursor |
 | `R` | Reset map view |
-| `SPACE` | Pause / resume simulation (or close open modal) |
-| `ESC` | Close open modal |
+| `SPACE` | Pause / resume simulation |
 
 ---
 

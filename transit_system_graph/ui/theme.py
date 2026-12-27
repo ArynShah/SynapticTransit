@@ -1,4 +1,4 @@
-"""Sleek neutral black + zinc-gray palette with crisp 2x supersampled font & shape rendering."""
+"""Sleek neutral black + zinc-gray palette with native hinted font & anti-aliased shape rendering."""
 
 import os
 from typing import Dict, Optional, Tuple
@@ -37,22 +37,22 @@ COL_HUD_BG = (17, 17, 19, 232)
 COL_TOOLTIP_BG = (17, 17, 19, 246)
 
 
-# --- Direct high-quality font file discovery ---
+# --- Direct high-quality font file discovery (avoid faux-bold variable font smearing) ---
 _SANS_PATHS = [
-    "/System/Library/Fonts/SFNS.ttf",
-    "/System/Library/Fonts/HelveticaNeue.ttc",
     "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/System/Library/Fonts/HelveticaNeue.ttc",
+    "/System/Library/Fonts/Helvetica.ttc",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 ]
 _SANS_BOLD_PATHS = [
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-    "/System/Library/Fonts/SFNS.ttf",
     "/System/Library/Fonts/HelveticaNeue.ttc",
+    "/System/Library/Fonts/Helvetica.ttc",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
 ]
 _MONO_PATHS = [
-    "/System/Library/Fonts/SFNSMono.ttf",
     "/System/Library/Fonts/Menlo.ttc",
+    "/System/Library/Fonts/SFNSMono.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
 ]
 
@@ -65,17 +65,16 @@ def _first_existing(paths) -> Optional[str]:
 
 
 class _CrispFont:
-    """2x supersampled font wrapper that caches smoothscaled text surfaces."""
+    """Native FreeType-hinted font wrapper with surface caching (no blurry smoothscale downscale)."""
 
     def __init__(self, path: Optional[str], size: int, bold: bool = False):
         self.size_px = size
-        self._ss = 2  # Supersample factor for crisp edges on all displays
         if path:
-            self._font = pygame.font.Font(path, size * self._ss)
-            if bold and "Bold" not in os.path.basename(path):
+            self._font = pygame.font.Font(path, size)
+            if bold and "Bold" not in os.path.basename(path) and "Helvetica" not in os.path.basename(path):
                 self._font.set_bold(True)
         else:
-            self._font = pygame.font.SysFont("Arial", size * self._ss, bold=bold)
+            self._font = pygame.font.SysFont("Arial", size, bold=bold)
         self._cache: Dict[Tuple[str, Tuple[int, ...]], pygame.Surface] = {}
 
     def render(self, text: str, antialias: bool, color) -> pygame.Surface:
@@ -84,18 +83,14 @@ class _CrispFont:
         cached = self._cache.get(key)
         if cached is not None:
             return cached
-        raw = self._font.render(text, True, col_key)
-        tw = max(1, (raw.get_width() + 1) // self._ss)
-        th = max(1, (raw.get_height() + 1) // self._ss)
-        smooth = pygame.transform.smoothscale(raw, (tw, th))
-        if len(self._cache) > 600:
+        surf = self._font.render(text, True, col_key)
+        if len(self._cache) > 800:
             self._cache.clear()
-        self._cache[key] = smooth
-        return smooth
+        self._cache[key] = surf
+        return surf
 
     def size(self, text: str) -> Tuple[int, int]:
-        rw, rh = self._font.size(text)
-        return (max(1, (rw + 1) // self._ss), max(1, (rh + 1) // self._ss))
+        return self._font.size(text)
 
 
 class Fonts:
